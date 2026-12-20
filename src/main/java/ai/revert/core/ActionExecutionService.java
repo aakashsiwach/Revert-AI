@@ -79,7 +79,12 @@ public class ActionExecutionService {
             if (approvalService == null)
                 return persistAndSave(recordId, request.requestId(), scope,
                         new ExecutionOutcome(ActionStatus.FAILED, "Approval required but approval service is unavailable", Map.of(), null));
-            var approval = approvalService.create(recordId, request.actor(), Duration.ofHours(24));
+            ApprovalStatus latest = approvalService.latestStatus(recordId);
+            if (latest == ApprovalStatus.REJECTED || latest == ApprovalStatus.EXPIRED)
+                return persistAndSave(recordId, request.requestId(), scope,
+                        new ExecutionOutcome(ActionStatus.FAILED, "Human approval was " + latest.name().toLowerCase(), Map.of(), null));
+            var approval = approvalService.pending(recordId);
+            if (approval == null) approval = approvalService.create(recordId, request.actor(), Duration.ofHours(24));
             return persistAndSave(recordId, request.requestId(), scope,
                     new ExecutionOutcome(ActionStatus.APPROVAL_PENDING, "Waiting for human approval",
                             Map.of("approvalId", approval.id().toString(), "approvalExpiresAt", approval.expiresAt().toString()), null));
