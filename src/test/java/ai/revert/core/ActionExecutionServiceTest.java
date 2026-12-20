@@ -40,6 +40,20 @@ class ActionExecutionServiceTest {
         assertTrue(service.execute(request).message().contains("Approval required"));
     }
 
+    @Test void missingRequiredSnapshotStopsMutation() {
+        ActionRegistry registry = new ActionRegistry();
+        var definition = new ActionDefinition("demo.snapshot", "1", "snapshot-required action", RiskLevel.LOW, Reversibility.REVERSIBLE, true, false);
+        var handler = new ActionHandler() {
+            public String actionDefinitionId() { return "demo.snapshot"; }
+            public Object captureBeforeState(ActionRequest request) { return null; }
+            public ExecutionOutcome execute(ActionRequest request) { fail("must not execute without snapshot"); return null; }
+        };
+        registry.register(definition, handler, null);
+        var service = new ActionExecutionService(registry, new ConservativePolicyEngine());
+        var request = new ActionRequest(UUID.randomUUID(), "demo.snapshot", "test", "target", "snapshot-key", Map.of());
+        assertTrue(service.execute(request).message().contains("before-state capture returned null"));
+    }
+
     @Test void repeatedIdempotencyKeyExecutesOnlyOnce() {
         ActionRegistry registry = new ActionRegistry();
         var definition = new ActionDefinition("demo.once", "1", "single mutation", RiskLevel.LOW, Reversibility.REVERSIBLE, false, false);
