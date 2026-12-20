@@ -71,5 +71,5 @@ public class ActionExecutionService {
         return outcomes.get(id);
     }
 
-    public Object capturedState(UUID requestId) { return capturedStates.get(requestId.toString()); }
+    public Object capturedState(UUID requestId) { return capturedStates.get(requestId.toString()); }\n    public ExecutionOutcome outcome(UUID requestId) { return outcomes.get(requestId); }
 }
