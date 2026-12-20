@@ -1,7 +1,8 @@
 package ai.revert.persistence;
 
 import ai.revert.core.model.*;
-import com.fasterxml.jackson.databind.ObjectMapper;\nimport com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -67,7 +68,17 @@ public class JdbcActionRecordStore implements ActionRecordStore {
 
     @Override
     public ExecutionOutcome outcome(UUID requestId) {
-        var rows = jdbc.query("SELECT status, outcome_message, updated_at FROM action_record WHERE id=?",\n                (rs, row) -> {\n                    ActionStatus status = ActionStatus.valueOf(rs.getString("status"));\n                    if (status != ActionStatus.SUCCEEDED && status != ActionStatus.FAILED && status != ActionStatus.PARTIAL && status != ActionStatus.UNKNOWN_OUTCOME) return null;\n                    return new ExecutionOutcome(status, rs.getString("outcome_message"), java.util.Map.of(), rs.getTimestamp("updated_at").toInstant());\n                }, requestId);\n        return rows.stream().filter(java.util.Objects::nonNull).findFirst().orElse(null);\n    }\n\n    @Override @Transactional\n    public void appendAudit(UUID requestId, String eventType, String actor, String detailJson) {
+        var rows = jdbc.query("SELECT status, outcome_message, updated_at FROM action_record WHERE id=?",
+                (rs, row) -> {
+                    ActionStatus status = ActionStatus.valueOf(rs.getString("status"));
+                    if (status != ActionStatus.SUCCEEDED && status != ActionStatus.FAILED && status != ActionStatus.PARTIAL && status != ActionStatus.UNKNOWN_OUTCOME) return null;
+                    return new ExecutionOutcome(status, rs.getString("outcome_message"), java.util.Map.of(), rs.getTimestamp("updated_at").toInstant());
+                }, requestId);
+        return rows.stream().filter(java.util.Objects::nonNull).findFirst().orElse(null);
+    }
+
+    @Override @Transactional
+    public void appendAudit(UUID requestId, String eventType, String actor, String detailJson) {
         jdbc.update("INSERT INTO action_audit_event (action_record_id, event_type, actor, detail) VALUES (?, ?, ?, CAST(? AS jsonb))",
                 requestId, eventType, actor, detailJson == null ? "{}" : detailJson);
     }
@@ -89,6 +100,7 @@ public class JdbcActionRecordStore implements ActionRecordStore {
     private record StoredFingerprint(UUID id, String fingerprint) {}
 
     private String escape(String value) {
-        return value == null ? "" : value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ");
+        return value == null ? "" : value.replace("\\", "\\\\").replace("\"", "\\\"").replace("
+", " ");
     }
 }
