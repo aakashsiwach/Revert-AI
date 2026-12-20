@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.web.client.RestClient;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.regex.Pattern;
 
@@ -50,7 +51,7 @@ public class GitHubIssueLabelsHandler implements ActionHandler, RecoveryHandler 
         try {
             List<String> current = labels(getIssue(request));
             List<String> expectedAfter = requestedLabels(request);
-            if (!current.equals(expectedAfter))
+            if (!new HashSet<>(current).equals(new HashSet<>(expectedAfter)))
                 return new ConflictCheck(false, "Issue labels changed after this action; refusing to overwrite newer edits");
             return new ConflictCheck(true, "Current labels match this action's recorded intended result");
         } catch (RuntimeException exception) {
