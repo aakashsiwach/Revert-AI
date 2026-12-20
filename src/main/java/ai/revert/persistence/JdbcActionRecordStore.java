@@ -65,8 +65,9 @@ public class JdbcActionRecordStore implements ActionRecordStore {
         appendAudit(requestId, "OUTCOME_" + outcome.status().name(), "system", "{}");
     }
 
-    @Override @Transactional
-    public void appendAudit(UUID requestId, String eventType, String actor, String detailJson) {
+    @Override
+    public ExecutionOutcome outcome(UUID requestId) {
+        var rows = jdbc.query("SELECT status, outcome_message, updated_at FROM action_record WHERE id=?",\n                (rs, row) -> {\n                    ActionStatus status = ActionStatus.valueOf(rs.getString("status"));\n                    if (status != ActionStatus.SUCCEEDED && status != ActionStatus.FAILED && status != ActionStatus.PARTIAL && status != ActionStatus.UNKNOWN_OUTCOME) return null;\n                    return new ExecutionOutcome(status, rs.getString("outcome_message"), java.util.Map.of(), rs.getTimestamp("updated_at").toInstant());\n                }, requestId);\n        return rows.stream().filter(java.util.Objects::nonNull).findFirst().orElse(null);\n    }\n\n    @Override @Transactional\n    public void appendAudit(UUID requestId, String eventType, String actor, String detailJson) {
         jdbc.update("INSERT INTO action_audit_event (action_record_id, event_type, actor, detail) VALUES (?, ?, ?, CAST(? AS jsonb))",
                 requestId, eventType, actor, detailJson == null ? "{}" : detailJson);
     }
