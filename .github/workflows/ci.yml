@@ -9,6 +9,24 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: revert_ai
+          POSTGRES_USER: revert
+          POSTGRES_PASSWORD: revert
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U revert -d revert_ai"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/revert_ai
+      SPRING_DATASOURCE_USERNAME: revert
+      SPRING_DATASOURCE_PASSWORD: revert
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
