@@ -63,7 +63,35 @@ public class ActionExecutionService {
         prior = outcomes.get(request.requestId());
         if (prior != null && !approvedResume) return prior;
 
-        if (recordStore != null) recordId = recordStore.create(request, definition);
+        boolean existingRecord = false;
+        ActionStatus existingStatus = null;
+        if (recordStore != null) {
+            ActionRecordStore.RecordCreation creation = recordStore.create(request, definition);
+            recordId = creation.id();
+            existingRecord = !creation.created();
+            if (existingRecord) {
+                ExecutionOutcome persisted = recordStore.outcome(recordId);
+                if (persisted != null && persisted.status() != ActionStatus.APPROVAL_PENDING)
+                    return save(request.requestId(), scope, persisted);
+                existingStatus = recordStore.status(recordId);
+                if (existingStatus == ActionStatus.EXECUTING)
+                    return save(request.requestId(), scope, new ExecutionOutcome(ActionStatus.UNKNOWN_OUTCOME,
+                            "A prior process began this action but did not persist a terminal outcome. Reconcile target state before retry.", Map.of(), null));
+                if (existingStatus == ActionStatus.APPROVAL_PENDING) {
+                    ApprovalStatus approval = approvalService == null ? null : approvalService.latestStatus(recordId);
+                    if (approval != ApprovalStatus.APPROVED) {
+                        if (approval == ApprovalStatus.REJECTED || approval == ApprovalStatus.EXPIRED)
+                            return save(request.requestId(), scope, new ExecutionOutcome(ActionStatus.FAILED,
+                                    "Human approval was " + approval.name().toLowerCase(), Map.of(), null));
+                        var pending = approvalService == null ? null : approvalService.pending(recordId);
+                        return save(request.requestId(), scope, new ExecutionOutcome(ActionStatus.APPROVAL_PENDING,
+                                "Waiting for human approval", pending == null ? Map.of() :
+                                Map.of("approvalId", pending.id().toString(), "approvalExpiresAt", pending.expiresAt().toString()), null));
+                    }
+                    approvedResume = true;
+                }
+            }
+        }
         recordIds.put(request.requestId(), recordId);
         if (!approvedResume && approvalService != null)
             approvedResume = approvalService.latestStatus(recordId) == ApprovalStatus.APPROVED;
@@ -96,20 +124,26 @@ public class ActionExecutionService {
         ActionHandler handler = registry.handler(definition.id());
         if (definition.beforeStateRequired()) {
             try {
-                Object snapshot = handler.captureBeforeState(request);
-                if (snapshot == null) return persistAndSave(recordId, request.requestId(), scope,
-                        new ExecutionOutcome(ActionStatus.FAILED, "Required before-state capture returned null; action not executed", Map.of(), null));
-                capturedStates.put(request.requestId(), snapshot);
-                if (beforeStateStore != null) {
-                    String reference = beforeStateStore.save(recordId, snapshot);
-                    snapshotReferences.put(request.requestId(), reference);
-                    if (recordStore != null) recordStore.recordBeforeStateReference(recordId, reference);
+                Object snapshot;
+                if (existingRecord && existingStatus == ActionStatus.CAPTURED && beforeStateStore != null) {
+                    snapshot = beforeStateStore.load(recordId.toString());
+                } else {
+                    snapshot = handler.captureBeforeState(request);
+                    if (snapshot == null) return persistAndSave(recordId, request.requestId(), scope,
+                            new ExecutionOutcome(ActionStatus.FAILED, "Required before-state capture returned null; action not executed", Map.of(), null));
+                    if (beforeStateStore != null) {
+                        String reference = beforeStateStore.save(recordId, snapshot);
+                        snapshotReferences.put(request.requestId(), reference);
+                        if (recordStore != null) recordStore.recordBeforeStateReference(recordId, reference);
+                    }
                 }
+                capturedStates.put(request.requestId(), snapshot);
             } catch (RuntimeException exception) {
                 return persistAndSave(recordId, request.requestId(), scope,
                         new ExecutionOutcome(ActionStatus.FAILED, "Before-state capture/storage failed; action not executed. " + exception.getClass().getSimpleName(), Map.of(), null));
             }
         }
+        if (recordStore != null) recordStore.markExecuting(recordId);
         try {
             ExecutionOutcome result = handler.execute(request);
             return persistAndSave(recordId, request.requestId(), scope, result);
