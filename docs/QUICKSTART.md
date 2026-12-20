@@ -89,3 +89,14 @@ Recovery verifies that current issue labels still match the action's intended re
 ## Security notes
 
 The starter uses configured HTTP Basic authentication and derives action/approver identity from the authenticated principal. This is a single-user starter configuration. Use OAuth/OIDC, role-based approval policy, secret management, TLS, and a security review before production exposure.
+
+## Read an action receipt
+
+Use the action record UUID returned by the execution layer to retrieve a minimal receipt. The API only returns records owned by the authenticated principal; unknown IDs and records belonging to another user return 404.
+
+```bash
+curl -u "$REVERT_AI_API_USERNAME:$REVERT_AI_API_PASSWORD" \
+  http://localhost:8080/api/v1/actions/<recordId>
+```
+
+The receipt includes action ID, target, lifecycle status, risk/reversibility classification, creation time, and outcome message. It intentionally excludes the raw action payload, credentials, and captured before-state.
