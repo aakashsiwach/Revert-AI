@@ -17,7 +17,7 @@ Revert AI helps agent builders classify action risk and reversibility, enforce p
 - [Security Principles](docs/SECURITY.md)
 
 ## Current implementation status
-Core execution and first persistence slice are present: action registry, conservative policy engine, guarded execution service, idempotency-key deduplication within a process, required before-state capture, execution outcome handling, PostgreSQL action-record/audit persistence contract and JDBC implementation, plus unit tests for core safety behavior. Spring Boot health endpoint, PostgreSQL/Flyway schema, Docker Compose, and CI scaffold are also present.
+Core execution and first persistence slice are present: action registry, conservative policy engine, guarded execution service, idempotency-key deduplication within a process, required before-state capture, execution outcome handling, PostgreSQL action-record/audit persistence, JDBC lifecycle writes, durable approval request/decision tracking with self-approval prevention and expiry, a guarded execution API for trusted registered handlers, and core unit tests. Spring Boot health endpoint, PostgreSQL/Flyway schema, Docker Compose, and CI scaffold are also present.
 
 **Not yet complete:** durable action lifecycle persistence, real approval workflow, REST action endpoints, recovery planning/execution, conflict detection, production-grade idempotency, GitHub connector, and verified green build/CI.
 
