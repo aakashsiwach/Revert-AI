@@ -23,9 +23,9 @@ public class JdbcActionRecordStore implements ActionRecordStore {
     }
 
     @Override @Transactional
-    public UUID create(ActionRequest request, ActionDefinition definition) {
+    public ActionRecordStore.RecordCreation create(ActionRequest request, ActionDefinition definition) {
         String fingerprint = fingerprint(request);
-        jdbc.update("""
+        int inserted = jdbc.update("""
             INSERT INTO action_record
               (id, action_definition_id, action_definition_version, actor, target, idempotency_key,
                risk_level, reversibility, status, request_fingerprint)
@@ -41,8 +41,8 @@ public class JdbcActionRecordStore implements ActionRecordStore {
                 definition.id(), request.idempotencyKey());
         if (!fingerprint.equals(canonical.fingerprint()))
             throw new IllegalStateException("Idempotency key reused with a different request payload");
-        appendAudit(canonical.id(), "ACTION_CREATED", request.actor(), "{}");
-        return canonical.id();
+        if (inserted == 1) appendAudit(canonical.id(), "ACTION_CREATED", request.actor(), "{}");
+        return new ActionRecordStore.RecordCreation(canonical.id(), inserted == 1);
     }
 
     @Override @Transactional
@@ -50,6 +50,19 @@ public class JdbcActionRecordStore implements ActionRecordStore {
         jdbc.update("UPDATE action_record SET policy_decision=?, policy_reason=?, status=?, updated_at=now() WHERE id=?",
                 decision.name(), reason, status.name(), requestId);
         appendAudit(requestId, "POLICY_" + decision.name(), "system", "{\"reason\":\""+escape(reason)+"\"}");
+    }
+
+    @Override @Transactional
+    public void markExecuting(UUID requestId) {
+        jdbc.update("UPDATE action_record SET status='EXECUTING', updated_at=now() WHERE id=?", requestId);
+        appendAudit(requestId, "ACTION_EXECUTING", "system", "{}");
+    }
+
+    @Override
+    public ActionStatus status(UUID requestId) {
+        var statuses = jdbc.query("SELECT status FROM action_record WHERE id=?",
+                (rs, row) -> ActionStatus.valueOf(rs.getString("status")), requestId);
+        return statuses.isEmpty() ? null : statuses.get(0);
     }
 
     @Override @Transactional
