@@ -38,13 +38,14 @@ public class RecoveryService {
         if (definition.reversibility() == Reversibility.IRREVERSIBLE || definition.reversibility() == Reversibility.UNKNOWN)
             return save(originalRequest.requestId(), new RecoveryOutcome(false, false, "Action is classified as non-reversible or unknown; no automatic recovery attempted"));
         ExecutionOutcome execution = executions.outcome(originalRequest.requestId());
-        if (execution == null && recordStore != null) execution = recordStore.outcome(originalRequest.requestId());
+        UUID recordId = executions.recordId(originalRequest.requestId());
+        if (execution == null && recordStore != null) execution = recordStore.outcome(recordId);
         if (execution == null || (execution.status() != ActionStatus.SUCCEEDED && execution.status() != ActionStatus.PARTIAL))
             return save(originalRequest.requestId(), new RecoveryOutcome(false, false, "Recovery requires a known successful or partial original outcome"));
         RecoveryHandler handler = registry.recoveryHandler(definition.id());
         if (handler == null) return save(originalRequest.requestId(), new RecoveryOutcome(false, false, "No trusted recovery handler registered"));
         Object snapshot = executions.capturedState(originalRequest.requestId());
-        if (snapshot == null && beforeStateStore != null) snapshot = beforeStateStore.load(originalRequest.requestId().toString());
+        if (snapshot == null && beforeStateStore != null) snapshot = beforeStateStore.load(recordId.toString());
         if (definition.beforeStateRequired() && snapshot == null)
             return save(originalRequest.requestId(), new RecoveryOutcome(false, false, "Required before-state is unavailable"));
         try {
