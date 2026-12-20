@@ -32,3 +32,6 @@ A Java/Spring Boot-native safety and recovery layer for agentic workflows. The f
 - Open-source core first; validate hosted and enterprise demand.
 
 Use status labels: Implemented, Tested, Planned, Proposed, or Needs validation. Never describe a planned feature as shipped.
+
+## Starter scaffold status
+The initial Java 21 / Spring Boot scaffold is now present, including core action models and extension interfaces, a health endpoint, PostgreSQL/Flyway schema, Docker Compose, and GitHub Actions CI. See [Project Structure](docs/PROJECT_STRUCTURE.md) and [Architecture](docs/ARCHITECTURE.md). This is scaffolding, not a complete safety/recovery engine; orchestration, real policy, connectors, and recovery behavior remain planned.
