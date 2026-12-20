@@ -49,6 +49,9 @@ public class RecoveryService {
         if (definition.beforeStateRequired() && snapshot == null)
             return save(originalRequest.requestId(), new RecoveryOutcome(false, false, "Required before-state is unavailable"));
         try {
+            RecoveryHandler.ConflictCheck conflict = handler.verifyNoConflict(originalRequest, snapshot);
+            if (!conflict.safeToRecover())
+                return save(originalRequest.requestId(), new RecoveryOutcome(false, false, "Conflict check blocked recovery: " + conflict.message()));
             RecoveryHandler.RecoveryResult result = handler.recover(originalRequest, snapshot);
             return save(originalRequest.requestId(), new RecoveryOutcome(result.completed(), result.exactRestore(), result.message()));
         } catch (RuntimeException exception) {
