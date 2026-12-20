@@ -1,0 +1,27 @@
+# Security and Safety Principles
+
+Baseline requirements. Implementation and threat-model review are still required.
+
+## Rules
+- Least privilege for every connector.
+- Separate action authorization from recovery authorization.
+- Treat agent requests and external responses as untrusted.
+- Prompt text, tool output, and LLMs cannot override policy.
+- Unknown action semantics/outcome must be explicit and handled conservatively.
+- Never execute LLM-generated recovery scripts as trusted code.
+- Capture only required state; redact secrets and sensitive fields.
+- Encrypt sensitive snapshots and credentials at rest in production; protect transport with TLS.
+- Define retention, deletion, and access controls before storing customer data.
+- Audit policy decisions, action attempts, approvals, recovery attempts, and outcomes.
+- Bind approval to action details, target, identity, and expiry.
+- Prevent replay/duplicates with durable idempotency keys.
+- Check resource version/state before restoration; refuse unsafe overwrites.
+- Receipts must not expose tokens, secrets, or private payloads.
+
+## Threats to consider
+Prompt injection bypass; malicious/compromised agent; over-scoped or leaked connector credentials; sensitive snapshot exposure; duplicate action after timeout; recovery overwriting newer changes; approval reused for changed action; inaccurate connector success report; unsafe or incompatible recovery handler.
+
+## Required before production
+Threat model and security review; authentication/authorization model; secret storage and rotation; snapshot encryption/access/retention/deletion; audit tamper-resistance; dependency/container scanning; connector permission matrix and sandbox tests; incident and recovery procedure.
+
+This document is not a compliance certification or security guarantee.
