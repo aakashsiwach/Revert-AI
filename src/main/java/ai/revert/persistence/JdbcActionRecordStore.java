@@ -14,7 +14,7 @@ public class JdbcActionRecordStore implements ActionRecordStore {
     public JdbcActionRecordStore(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
     @Override @Transactional
-    public void create(ActionRequest request, ActionDefinition definition) {
+    public UUID create(ActionRequest request, ActionDefinition definition) {
         jdbc.update("""
             INSERT INTO action_record
               (id, action_definition_id, action_definition_version, actor, target, idempotency_key,
@@ -25,7 +25,9 @@ public class JdbcActionRecordStore implements ActionRecordStore {
             request.requestId(), definition.id(), definition.version(), request.actor(), request.target(),
             request.idempotencyKey(), definition.risk().name(), definition.reversibility().name(),
             ActionStatus.CREATED.name());
-        appendAudit(request.requestId(), "ACTION_CREATED", request.actor(), "{}");
+        UUID canonicalId = jdbc.queryForObject("SELECT id FROM action_record WHERE action_definition_id=? AND idempotency_key=?", UUID.class, definition.id(), request.idempotencyKey());
+        appendAudit(canonicalId, "ACTION_CREATED", request.actor(), "{}");
+        return canonicalId;
     }
 
     @Override @Transactional
