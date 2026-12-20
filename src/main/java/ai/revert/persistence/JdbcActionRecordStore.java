@@ -100,7 +100,6 @@ public class JdbcActionRecordStore implements ActionRecordStore {
     private record StoredFingerprint(UUID id, String fingerprint) {}
 
     private String escape(String value) {
-        return value == null ? "" : value.replace("\\", "\\\\").replace("\"", "\\\"").replace("
-", " ");
+        return value == null ? "" : value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ");
     }
 }
