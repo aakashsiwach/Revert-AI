@@ -4,6 +4,7 @@ import ai.revert.core.model.*;
 import ai.revert.core.spi.RecoveryHandler;
 import ai.revert.persistence.ActionRecordStore;
 import ai.revert.persistence.BeforeStateStore;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
