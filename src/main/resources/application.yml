@@ -1,0 +1,18 @@
+spring:
+  application:
+    name: revert-ai
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/revert_ai}
+    username: ${SPRING_DATASOURCE_USERNAME:revert}
+    password: ${SPRING_DATASOURCE_PASSWORD:revert}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
