@@ -2,10 +2,11 @@ package ai.revert.api;
 
 import ai.revert.approval.ApprovalService;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import java.util.UUID;
 
-/** Deployment must authenticate approvers and bind decisionBy to the authenticated identity. */
+/** Approver identity comes from Spring Security, never from client-supplied request data. */
 @RestController
 @RequestMapping("/api/v1/approvals")
 public class ApprovalController {
@@ -15,9 +16,9 @@ public class ApprovalController {
 
     @PostMapping("/{approvalId}/decision")
     public ResponseEntity<ApprovalService.ApprovalRequest> decide(
-            @PathVariable UUID approvalId, @RequestBody DecisionRequest request) {
-        return ResponseEntity.ok(approvals.decide(approvalId, request.decisionBy(), request.approve(), request.reason()));
+            @PathVariable UUID approvalId, @RequestBody DecisionRequest request, Authentication authentication) {
+        return ResponseEntity.ok(approvals.decide(approvalId, authentication.getName(), request.approve(), request.reason()));
     }
 
-    public record DecisionRequest(String decisionBy, boolean approve, String reason) {}
+    public record DecisionRequest(boolean approve, String reason) {}
 }
