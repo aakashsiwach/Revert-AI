@@ -18,6 +18,10 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/revert_ai
       SPRING_DATASOURCE_USERNAME: revert
       SPRING_DATASOURCE_PASSWORD: revert
+      REVERT_AI_API_USERNAME: ${REVERT_AI_API_USERNAME:?Set API username in .env}
+      REVERT_AI_API_PASSWORD: ${REVERT_AI_API_PASSWORD:?Set API password in .env}
+      REVERT_AI_GITHUB_TOKEN: ${REVERT_AI_GITHUB_TOKEN:-}
+      REVERT_AI_STATE_ENCRYPTION_KEY: ${REVERT_AI_STATE_ENCRYPTION_KEY:-}
     ports:
       - "8080:8080"
     depends_on:
