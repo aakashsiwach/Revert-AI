@@ -13,7 +13,7 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class CoreConfiguration {
     @Bean public ActionRegistry actionRegistry() { return new ActionRegistry(); }
-    @Bean public RecoveryService recoveryService(ActionRegistry registry, ActionExecutionService executions) { return new RecoveryService(registry, executions); }
+    @Bean public RecoveryService recoveryService(ActionRegistry registry, ActionExecutionService executions, ActionRecordStore store) { return new RecoveryService(registry, executions, store); }
     @Bean public PolicyEngine policyEngine() { return new ConservativePolicyEngine(); }
     @Bean public ActionExecutionService actionExecutionService(ActionRegistry registry, PolicyEngine policy, ActionRecordStore store, JdbcBeforeStateStore snapshots) {
         return new ActionExecutionService(registry, policy, store, snapshots);
