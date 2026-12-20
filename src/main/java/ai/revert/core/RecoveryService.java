@@ -3,6 +3,7 @@ package ai.revert.core;
 import ai.revert.core.model.*;
 import ai.revert.core.spi.RecoveryHandler;
 import ai.revert.persistence.ActionRecordStore;
+import ai.revert.persistence.BeforeStateStore;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -11,16 +12,22 @@ public class RecoveryService {
     private final ActionRegistry registry;
     private final ActionExecutionService executions;
     private final ActionRecordStore recordStore;
+    private final BeforeStateStore beforeStateStore;
     private final Map<UUID, RecoveryOutcome> recoveryOutcomes = new ConcurrentHashMap<>();
 
     public RecoveryService(ActionRegistry registry, ActionExecutionService executions) {
-        this(registry, executions, null);
+        this(registry, executions, null, null);
     }
 
     public RecoveryService(ActionRegistry registry, ActionExecutionService executions, ActionRecordStore recordStore) {
+        this(registry, executions, recordStore, null);
+    }
+
+    public RecoveryService(ActionRegistry registry, ActionExecutionService executions, ActionRecordStore recordStore, BeforeStateStore beforeStateStore) {
         this.registry = registry;
         this.executions = executions;
         this.recordStore = recordStore;
+        this.beforeStateStore = beforeStateStore;
     }
 
     public synchronized RecoveryOutcome recover(ActionRequest originalRequest) {
@@ -37,6 +44,7 @@ public class RecoveryService {
         RecoveryHandler handler = registry.recoveryHandler(definition.id());
         if (handler == null) return save(originalRequest.requestId(), new RecoveryOutcome(false, false, "No trusted recovery handler registered"));
         Object snapshot = executions.capturedState(originalRequest.requestId());
+        if (snapshot == null && beforeStateStore != null) snapshot = beforeStateStore.load(originalRequest.requestId().toString());
         if (definition.beforeStateRequired() && snapshot == null)
             return save(originalRequest.requestId(), new RecoveryOutcome(false, false, "Required before-state is unavailable"));
         try {
