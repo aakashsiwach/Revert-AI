@@ -1,6 +1,6 @@
 # Security and Safety Principles
 
-Baseline requirements. Implementation and threat-model review are still required.
+Current implementation: the starter API uses single-user HTTP Basic authentication; actor and approver identities come from the authenticated principal. Before-state JSON is encrypted with AES-GCM using a 32-byte key supplied as base64 in `REVERT_AI_STATE_ENCRYPTION_KEY`. Action/audit/approval records are persisted in PostgreSQL. Production hardening and threat-model review are still required.
 
 ## Rules
 - Least privilege for every connector.
@@ -10,7 +10,7 @@ Baseline requirements. Implementation and threat-model review are still required
 - Unknown action semantics/outcome must be explicit and handled conservatively.
 - Never execute LLM-generated recovery scripts as trusted code.
 - Capture only required state; redact secrets and sensitive fields.
-- Encrypt sensitive snapshots and credentials at rest in production; protect transport with TLS.
+- Encrypt sensitive snapshots and credentials at rest; the current snapshot store uses AES-GCM. Protect transport with TLS in deployment.
 - Define retention, deletion, and access controls before storing customer data.
 - Audit policy decisions, action attempts, approvals, recovery attempts, and outcomes.
 - Bind approval to action details, target, identity, and expiry.
