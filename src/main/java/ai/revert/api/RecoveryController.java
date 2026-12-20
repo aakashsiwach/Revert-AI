@@ -24,4 +24,5 @@ public class RecoveryController {
                 body.target(), body.idempotencyKey(), body.payload());
         return ResponseEntity.ok(recoveryService.recover(request));
     }
+    public record RecoveryRequest(UUID requestId, String actionDefinitionId, String target, String idempotencyKey, Map<String, Object> payload) {}
 }
