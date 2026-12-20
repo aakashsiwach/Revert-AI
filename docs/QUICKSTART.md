@@ -1,6 +1,6 @@
 # Quickstart: guarded GitHub issue-label mutation
 
-This starter exposes an action lifecycle API and registers one connector: setting GitHub issue labels.
+This starter exposes a guarded action lifecycle API and registers one connector: setting GitHub issue labels.
 
 ## Prerequisites
 
@@ -8,6 +8,7 @@ This starter exposes an action lifecycle API and registers one connector: settin
 - PostgreSQL (Compose starts one locally)
 - A GitHub token with permission to read and update labels for the target repository
 - A base64-encoded 32-byte AES key for snapshot encryption
+- API username and a password of at least 16 characters
 
 Generate a local snapshot key:
 
@@ -18,6 +19,8 @@ openssl rand -base64 32
 Set the values in your shell or a local, untracked environment file:
 
 ```bash
+export REVERT_AI_API_USERNAME="local-user"
+export REVERT_AI_API_PASSWORD="<at-least-16-char-password>"
 export REVERT_AI_GITHUB_TOKEN="<github-token>"
 export REVERT_AI_STATE_ENCRYPTION_KEY="<base64-32-byte-key>"
 export SPRING_DATASOURCE_URL="jdbc:postgresql://localhost:5432/revert_ai"
@@ -41,15 +44,15 @@ curl http://localhost:8080/api/v1/health
 
 ## Request a guarded action
 
-The registered action ID is `github.issue.labels.set`. Provide an idempotency key and target context. The handler fetches the current issue labels, encrypts and persists the before-state, then calls GitHub to set the requested labels.
+The registered action ID is `github.issue.labels.set`. The API derives the actor from HTTP Basic authentication. The handler fetches current issue labels, encrypts and persists the before-state, then calls GitHub to set the requested labels.
 
 ```bash
-curl -X POST http://localhost:8080/api/v1/actions/execute \
+curl -u "$REVERT_AI_API_USERNAME:$REVERT_AI_API_PASSWORD" \
+  -X POST http://localhost:8080/api/v1/actions/execute \
   -H "Content-Type: application/json" \
   -d '{
     "requestId": "8a7a3c0a-8df7-4c93-87c2-0a4c4e85bd19",
     "actionDefinitionId": "github.issue.labels.set",
-    "actor": "local-developer",
     "target": "owner/repository#123",
     "idempotencyKey": "labels-issue-123-v1",
     "payload": {
@@ -61,12 +64,13 @@ curl -X POST http://localhost:8080/api/v1/actions/execute \
   }'
 ```
 
-If policy requires approval, the response has `APPROVAL_PENDING` and an `approvalId`. Approvers decide through:
+If policy requires approval, the response has `APPROVAL_PENDING` and an `approvalId`. The authenticated user decides through:
 
 ```bash
-curl -X POST http://localhost:8080/api/v1/approvals/<approvalId>/decision \
+curl -u "$REVERT_AI_API_USERNAME:$REVERT_AI_API_PASSWORD" \
+  -X POST http://localhost:8080/api/v1/approvals/<approvalId>/decision \
   -H "Content-Type: application/json" \
-  -d '{"decisionBy":"reviewer","approve":true,"reason":"Reviewed requested change"}'
+  -d '{"approve":true,"reason":"Reviewed requested change"}'
 ```
 
 Then repeat the original action request with the same request ID and idempotency key to resume. The execution service checks the stored approval and only then runs the handler.
@@ -74,13 +78,14 @@ Then repeat the original action request with the same request ID and idempotency
 Recovery:
 
 ```bash
-curl -X POST http://localhost:8080/api/v1/actions/recover \
+curl -u "$REVERT_AI_API_USERNAME:$REVERT_AI_API_PASSWORD" \
+  -X POST http://localhost:8080/api/v1/actions/recover \
   -H "Content-Type: application/json" \
   -d '<same original action request JSON>'
 ```
 
-Recovery verifies that current issue labels still match the action's intended result. If someone changed the labels afterwards, it refuses to overwrite those newer changes.
+Recovery verifies that current issue labels still match the action's intended result. If someone changed labels afterwards, it refuses to overwrite newer changes.
 
-## Security limitation
+## Security notes
 
-The starter API does not yet authenticate callers or bind `actor` / `decisionBy` to a verified identity. **Do not expose these endpoints to the public internet.** Run behind an authenticated gateway or add application security before production use. This quickstart is for a local developer environment.
+The starter uses configured HTTP Basic authentication and derives action/approver identity from the authenticated principal. This is a single-user starter configuration. Use OAuth/OIDC, role-based approval policy, secret management, TLS, and a security review before production exposure.
