@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Minimal guarded execution flow. Durable persistence and approval workflow are not yet wired. */
+/** Guarded execution flow with durable action, audit, and encrypted snapshot storage. Approval-to-execution resume is not yet wired. */
 public class ActionExecutionService {
     private final ActionRegistry registry;
     private final PolicyEngine policy;
