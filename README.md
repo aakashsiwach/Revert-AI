@@ -22,4 +22,4 @@ Core execution and first persistence slice are present: action registry, conserv
 
 **Not yet complete:** durable action lifecycle persistence, real approval workflow, REST action endpoints, recovery planning/execution, conflict detection, production-grade idempotency, broader GitHub mutation coverage, and verified green build/CI.
 
-Use status labels: Implemented, Tested, Planned, Proposed, or Needs validation. Never describe a planned feature as shipped.
+Use status labels: Implemented, Tested, Planned, Proposed, or Needs validation. Never describe a planned feature as shipped. CI runs PostgreSQL-backed Flyway and Maven verification; latest code still needs a fresh run after recent feature commits.
