@@ -1,0 +1,61 @@
+package ai.revert.persistence;
+
+import ai.revert.core.model.*;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
+import java.util.UUID;
+
+/** PostgreSQL-backed lifecycle store using the V1 Flyway schema. */
+@Repository
+public class JdbcActionRecordStore implements ActionRecordStore {
+    private final JdbcTemplate jdbc;
+
+    public JdbcActionRecordStore(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+
+    @Override @Transactional
+    public void create(ActionRequest request, ActionDefinition definition) {
+        jdbc.update("""
+            INSERT INTO action_record
+              (id, action_definition_id, action_definition_version, actor, target, idempotency_key,
+               risk_level, reversibility, status)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT (action_definition_id, idempotency_key) DO NOTHING
+            """,
+            request.requestId(), definition.id(), definition.version(), request.actor(), request.target(),
+            request.idempotencyKey(), definition.risk().name(), definition.reversibility().name(),
+            ActionStatus.CREATED.name());
+        appendAudit(request.requestId(), "ACTION_CREATED", request.actor(), "{}");
+    }
+
+    @Override @Transactional
+    public void recordPolicy(UUID requestId, PolicyDecision decision, String reason, ActionStatus status) {
+        jdbc.update("UPDATE action_record SET policy_decision=?, policy_reason=?, status=?, updated_at=now() WHERE id=?",
+                decision.name(), reason, status.name(), requestId);
+        appendAudit(requestId, "POLICY_" + decision.name(), "system", "{\"reason\":\""+escape(reason)+"\"}");
+    }
+
+    @Override @Transactional
+    public void recordBeforeStateReference(UUID requestId, String reference) {
+        jdbc.update("UPDATE action_record SET before_state_ref=?, status=?, updated_at=now() WHERE id=?",
+                reference, ActionStatus.CAPTURED.name(), requestId);
+        appendAudit(requestId, "BEFORE_STATE_CAPTURED", "system", "{\"reference\":\""+escape(reference)+"\"}");
+    }
+
+    @Override @Transactional
+    public void recordOutcome(UUID requestId, ExecutionOutcome outcome) {
+        jdbc.update("UPDATE action_record SET status=?, outcome_message=?, updated_at=now() WHERE id=?",
+                outcome.status().name(), outcome.message(), requestId);
+        appendAudit(requestId, "OUTCOME_" + outcome.status().name(), "system", "{}");
+    }
+
+    @Override @Transactional
+    public void appendAudit(UUID requestId, String eventType, String actor, String detailJson) {
+        jdbc.update("INSERT INTO action_audit_event (action_record_id, event_type, actor, detail) VALUES (?, ?, ?, CAST(? AS jsonb))",
+                requestId, eventType, actor, detailJson == null ? "{}" : detailJson);
+    }
+
+    private String escape(String value) {
+        return value == null ? "" : value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ");
+    }
+}
