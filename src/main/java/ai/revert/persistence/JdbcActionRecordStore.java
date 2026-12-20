@@ -1,33 +1,47 @@
 package ai.revert.persistence;
 
 import ai.revert.core.model.*;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
+import java.security.MessageDigest;
+import java.util.HexFormat;
+import java.util.TreeMap;
 import java.util.UUID;
 
-/** PostgreSQL-backed lifecycle store using the V1 Flyway schema. */
+/** PostgreSQL-backed lifecycle store using Flyway schema and request-content idempotency checks. */
 @Repository
 public class JdbcActionRecordStore implements ActionRecordStore {
     private final JdbcTemplate jdbc;
+    private final ObjectMapper objectMapper;
 
-    public JdbcActionRecordStore(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    public JdbcActionRecordStore(JdbcTemplate jdbc, ObjectMapper objectMapper) {
+        this.jdbc = jdbc;
+        this.objectMapper = objectMapper;
+    }
 
     @Override @Transactional
     public UUID create(ActionRequest request, ActionDefinition definition) {
+        String fingerprint = fingerprint(request);
         jdbc.update("""
             INSERT INTO action_record
               (id, action_definition_id, action_definition_version, actor, target, idempotency_key,
-               risk_level, reversibility, status)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+               risk_level, reversibility, status, request_fingerprint)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT (action_definition_id, idempotency_key) DO NOTHING
             """,
             request.requestId(), definition.id(), definition.version(), request.actor(), request.target(),
             request.idempotencyKey(), definition.risk().name(), definition.reversibility().name(),
-            ActionStatus.CREATED.name());
-        UUID canonicalId = jdbc.queryForObject("SELECT id FROM action_record WHERE action_definition_id=? AND idempotency_key=?", UUID.class, definition.id(), request.idempotencyKey());
-        appendAudit(canonicalId, "ACTION_CREATED", request.actor(), "{}");
-        return canonicalId;
+            ActionStatus.CREATED.name(), fingerprint);
+        StoredFingerprint canonical = jdbc.queryForObject(
+                "SELECT id, request_fingerprint FROM action_record WHERE action_definition_id=? AND idempotency_key=?",
+                (rs, row) -> new StoredFingerprint(rs.getObject("id", UUID.class), rs.getString("request_fingerprint")),
+                definition.id(), request.idempotencyKey());
+        if (!fingerprint.equals(canonical.fingerprint()))
+            throw new IllegalStateException("Idempotency key reused with a different request payload");
+        appendAudit(canonical.id(), "ACTION_CREATED", request.actor(), "{}");
+        return canonical.id();
     }
 
     @Override @Transactional
@@ -56,6 +70,22 @@ public class JdbcActionRecordStore implements ActionRecordStore {
         jdbc.update("INSERT INTO action_audit_event (action_record_id, event_type, actor, detail) VALUES (?, ?, ?, CAST(? AS jsonb))",
                 requestId, eventType, actor, detailJson == null ? "{}" : detailJson);
     }
+
+    private String fingerprint(ActionRequest request) {
+        try {
+            var canonical = new TreeMap<String, Object>();
+            canonical.put("actionDefinitionId", request.actionDefinitionId());
+            canonical.put("actor", request.actor());
+            canonical.put("target", request.target());
+            canonical.put("payload", request.payload());
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(objectMapper.writeValueAsBytes(canonical)));
+        } catch (Exception exception) {
+            throw new IllegalArgumentException("Unable to fingerprint action request", exception);
+        }
+    }
+
+    private record StoredFingerprint(UUID id, String fingerprint) {}
 
     private String escape(String value) {
         return value == null ? "" : value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ");
