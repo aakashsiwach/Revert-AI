@@ -62,9 +62,15 @@ public class GitHubIssueLabelsHandler implements ActionHandler, RecoveryHandler 
     @SuppressWarnings("unchecked")
     public RecoveryResult recover(ActionRequest request, Object capturedState) {
         requireToken();
-        if (!(capturedState instanceof Map<?, ?> state) || !(state.get("labels") instanceof List<?> prior))
+        List<String> restore;
+        if (capturedState instanceof Map<?, ?> state && state.get("labels") instanceof List<?> prior) {
+            restore = prior.stream().map(String::valueOf).toList();
+        } else if (capturedState instanceof JsonNode node && node.has("labels") && node.get("labels").isArray()) {
+            restore = new ArrayList<>();
+            node.get("labels").forEach(label -> restore.add(label.asText()));
+        } else {
             return new RecoveryResult(false, false, "Captured GitHub labels snapshot is malformed");
-        List<String> restore = prior.stream().map(String::valueOf).toList();
+        }
         JsonNode result = client.put().uri(issuePath(request) + "/labels")
                 .body(Map.of("labels", restore)).retrieve().body(JsonNode.class);
         return new RecoveryResult(true, true, "Restored issue labels to captured before-state: " + (result == null ? restore : labels(result)));
