@@ -1,0 +1,86 @@
+# Revert AI — Canonical Context for AI and Development Tools
+
+**Read this file before planning, coding, reviewing, testing, or changing product direction.**
+
+This file is portable context for any chat or coding agent. It links the canonical documents so work can continue across tools without losing intent.
+
+## Product in one sentence
+Revert AI is a Java/Spring Boot-native safety and recovery layer for AI agents performing consequential actions across APIs and data systems: it classifies reversibility, enforces pre-action policy, captures recovery evidence, verifies execution, and coordinates rollback or compensation where possible.
+
+## Problem
+Agents can mutate systems, but developers need dependable answers to: what can change; whether it is reversible; what must be captured first; whether a timed-out action actually succeeded; whether recovery would overwrite newer changes; whether approval is required; and what evidence proves the outcome.
+
+## Product promise and boundary
+Promise action safety, recoverability planning, and auditable recovery—not universal undo or guaranteed recovery.
+
+Action reversibility classes:
+- REVERSIBLE: exact restoration may be possible if required state and preconditions remain available.
+- COMPENSATABLE: original effect cannot be erased; a separate corrective action can mitigate or offset it.
+- IRREVERSIBLE: no reliable automated recovery is available; warn, block, or require approval by policy.
+- UNKNOWN: insufficient contract/evidence; handle conservatively.
+
+Execution outcome is a separate dimension: SUCCEEDED, FAILED, PARTIAL, or UNKNOWN_OUTCOME. Never conflate outcome with reversibility.
+
+## Initial users
+- Java/Spring Boot teams integrating agents into workflows.
+- Agent developers needing guardrails around GitHub, PostgreSQL, and SaaS mutations.
+- Platform/security teams needing policy, history, and recovery evidence.
+
+## Proposed technical direction (not implemented)
+- Java 21 and Spring Boot 3.x; confirm versions during scaffold.
+- Spring Boot starter / SDK as primary developer experience.
+- PostgreSQL for durable action and recovery metadata.
+- Flyway for schema migration.
+- REST API and a demo application.
+- GitHub and PostgreSQL as initial connector candidates; keep scope narrow.
+- Docker local development and CI.
+- Deterministic action contracts and recovery handlers.
+
+## MVP intent
+1. Register action contracts with effects, risk, reversibility, and recovery handler.
+2. Evaluate policy before execution: allow, deny, or require approval.
+3. Capture declared before-state/recovery data.
+4. Persist action lifecycle and correlation/idempotency IDs.
+5. Execute through a controlled adapter or explicit wrapper.
+6. Verify outcome, including partial and unknown outcomes.
+7. Generate recovery plans from registered handlers.
+8. Check preconditions/conflicts and execute recovery safely.
+9. Produce append-only audit history and machine-readable receipts.
+10. Provide tests, docs, example app, and CI.
+
+## Non-goals for MVP
+- Universal undo for arbitrary external APIs.
+- Autonomous recovery of financial transfers or irreversible actions.
+- Replacing Temporal, workflow engines, database backups, Git, or provider audit logs.
+- General-purpose agent orchestration framework.
+- Broad dashboard before core is proven.
+- Compliance certification claims without formal evidence.
+
+## Source-of-truth order
+1. This file for project intent and agent operating rules.
+2. Product Specification for requirements and MVP boundary.
+3. Architecture for technical contracts and boundaries.
+4. Decision Log for accepted/superseded decisions.
+5. Roadmap for sequence and gates.
+6. Issues, source code, and tests for actual implementation status.
+
+If documents conflict, report the discrepancy and do not guess. Code does not automatically change product intent.
+
+## Rules for every AI coding agent
+- Read this file and linked docs before making changes.
+- Do not silently expand scope.
+- Never claim a feature is implemented unless source and tests prove it.
+- Preserve exact rollback vs compensation vs irreversible semantics.
+- Never execute external mutation/recovery without explicit policy and authorization.
+- Design for idempotency, concurrency, partial failure, timeout, and unknown outcome.
+- Minimize sensitive snapshots; never store secrets in logs or receipts.
+- Make small testable changes and add tests for behavior changes.
+- Run relevant build, tests, formatting, static/security checks; report exact commands/results.
+- If a check cannot run, state why.
+- Update docs, decision log, and roadmap only when behavior/decisions actually change.
+- Mark unresolved choices NEEDS DECISION; do not fabricate decisions.
+- Final task report must include changed files, behavior, checks/results, limitations, next milestone, and docs status.
+- Do not change product direction without an explicit decision in docs/DECISIONS.md.
+
+## Current stage
+Stage 0: product definition and repository context. No product code is confirmed implemented. Next gate: validate MVP boundary, settle open design decisions, then scaffold a tested vertical slice.
