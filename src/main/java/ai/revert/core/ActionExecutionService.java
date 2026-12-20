@@ -13,7 +13,7 @@ public class ActionExecutionService {
     private final ActionRegistry registry;
     private final PolicyEngine policy;
     private final ActionRecordStore recordStore;\n    private final BeforeStateStore beforeStateStore;\n    private final Map<UUID, String> snapshotReferences = new ConcurrentHashMap<>();
-    private final Map<String, Object> capturedStates = new ConcurrentHashMap<>();
+    private final Map<UUID, Object> capturedStates = new ConcurrentHashMap<>();
     private final Map<UUID, ExecutionOutcome> outcomes = new ConcurrentHashMap<>();
     private final Map<String, ExecutionOutcome> idempotencyResults = new ConcurrentHashMap<>();
 
