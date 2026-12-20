@@ -15,6 +15,7 @@ Revert AI helps agent builders classify action risk and reversibility, enforce p
 - [Development Guide](docs/DEVELOPMENT_GUIDE.md)
 - [Decision Log](docs/DECISIONS.md)
 - [Security Principles](docs/SECURITY.md)
+- [Quickstart](docs/QUICKSTART.md)
 
 ## Current implementation status
 Core execution and first persistence slice are present: action registry, conservative policy engine, guarded execution service, idempotency-key deduplication within a process, required before-state capture, execution outcome handling, PostgreSQL action-record/audit persistence, JDBC lifecycle writes with SHA-256 request fingerprint checks for durable idempotency-key reuse, AES-GCM encrypted before-state snapshots (requires a base64 32-byte `REVERT_AI_STATE_ENCRYPTION_KEY`), durable approval request/decision tracking with self-approval prevention and expiry, guarded execution, recovery, and approval API endpoints; a GitHub issue-label connector with encrypted before-state capture and conflict checks; recovery orchestration that refuses unknown/irreversible actions; and core unit tests. Spring Boot health endpoint, PostgreSQL/Flyway schema, Docker Compose, and CI scaffold are also present.
