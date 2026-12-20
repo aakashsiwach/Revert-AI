@@ -6,6 +6,7 @@ import ai.revert.policy.ConservativePolicyEngine;
 import org.junit.jupiter.api.Test;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ActionExecutionServiceTest {
@@ -37,5 +38,26 @@ class ActionExecutionServiceTest {
         var request = new ActionRequest(UUID.randomUUID(), "demo.unknown", "test", "target", "key-2", Map.of());
         assertEquals(ActionStatus.FAILED, service.execute(request).status());
         assertTrue(service.execute(request).message().contains("Approval required"));
+    }
+
+    @Test void repeatedIdempotencyKeyExecutesOnlyOnce() {
+        ActionRegistry registry = new ActionRegistry();
+        var definition = new ActionDefinition("demo.once", "1", "single mutation", RiskLevel.LOW, Reversibility.REVERSIBLE, false, false);
+        var calls = new AtomicInteger();
+        var handler = new ActionHandler() {
+            public String actionDefinitionId() { return "demo.once"; }
+            public Object captureBeforeState(ActionRequest request) { return null; }
+            public ExecutionOutcome execute(ActionRequest request) {
+                calls.incrementAndGet();
+                return new ExecutionOutcome(ActionStatus.SUCCEEDED, "ok", Map.of(), null);
+            }
+        };
+        registry.register(definition, handler, null);
+        var service = new ActionExecutionService(registry, new ConservativePolicyEngine());
+        var first = new ActionRequest(UUID.randomUUID(), "demo.once", "test", "target", "same-key", Map.of());
+        var second = new ActionRequest(UUID.randomUUID(), "demo.once", "test", "target", "same-key", Map.of());
+        service.execute(first);
+        service.execute(second);
+        assertEquals(1, calls.get());
     }
 }
