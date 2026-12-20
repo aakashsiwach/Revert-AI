@@ -59,6 +59,16 @@ public class JdbcActionRecordStore implements ActionRecordStore {
     }
 
     @Override
+    public ActionRecordView findForActor(UUID recordId, String actor) {
+        var rows = jdbc.query("SELECT id, action_definition_id, actor, target, status, risk_level, reversibility, created_at, outcome_message FROM action_record WHERE id=? AND actor=?",
+                (rs, row) -> new ActionRecordView(rs.getObject("id", UUID.class), rs.getString("action_definition_id"),
+                        rs.getString("actor"), rs.getString("target"), ActionStatus.valueOf(rs.getString("status")),
+                        rs.getString("risk_level"), rs.getString("reversibility"),
+                        rs.getTimestamp("created_at").toInstant(), rs.getString("outcome_message")), recordId, actor);
+        return rows.isEmpty() ? null : rows.get(0);
+    }
+
+    @Override
     public ActionStatus status(UUID requestId) {
         var statuses = jdbc.query("SELECT status FROM action_record WHERE id=?",
                 (rs, row) -> ActionStatus.valueOf(rs.getString("status")), requestId);
