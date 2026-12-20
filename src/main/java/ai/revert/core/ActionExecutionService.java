@@ -27,7 +27,7 @@ public class ActionExecutionService {
         if (prior != null) return prior;
         PolicyEngine.PolicyResult decision = policy.evaluate(definition, request);
         if (decision.decision() == PolicyDecision.DENY)
-            return save(request.requestId(), new ExecutionOutcome(ActionStatus.FAILED, "Policy denied: " + decision.reason(), Map.of(), null));
+            return save(request.requestId(), idempotencyScope, new ExecutionOutcome(ActionStatus.FAILED, "Policy denied: " + decision.reason(), Map.of(), null));
         if (decision.decision() == PolicyDecision.REQUIRE_APPROVAL)
             return save(request.requestId(), new ExecutionOutcome(ActionStatus.FAILED, "Approval required; approval workflow is not yet implemented", Map.of(), null));
         ActionHandler handler = registry.handler(definition.id());
@@ -38,12 +38,12 @@ public class ActionExecutionService {
         }
         try {
             ExecutionOutcome result = handler.execute(request);
-            return save(request.requestId(), result);
+            return save(request.requestId(), idempotencyScope, result);
         } catch (RuntimeException exception) {
             return save(request.requestId(), new ExecutionOutcome(ActionStatus.UNKNOWN_OUTCOME,
                     "Handler threw; external effect may have occurred. Reconcile before retry. " + exception.getClass().getSimpleName(), Map.of(), null));
         }
     }
-    private ExecutionOutcome save(UUID id, ExecutionOutcome outcome) {\n        outcomes.putIfAbsent(id, outcome);\n        return outcomes.get(id);\n    }
+    private ExecutionOutcome save(UUID id, String idempotencyScope, ExecutionOutcome outcome) {\n        outcomes.putIfAbsent(id, outcome);\n        idempotencyResults.putIfAbsent(idempotencyScope, outcomes.get(id));\n        return outcomes.get(id);\n    }
     public Object capturedState(UUID requestId) { return capturedStates.get(requestId.toString()); }
 }
