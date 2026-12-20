@@ -27,6 +27,8 @@ jobs:
       SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/revert_ai
       SPRING_DATASOURCE_USERNAME: revert
       SPRING_DATASOURCE_PASSWORD: revert
+      REVERT_AI_API_USERNAME: ci-user
+      REVERT_AI_API_PASSWORD: ci-only-password-0123456789
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
