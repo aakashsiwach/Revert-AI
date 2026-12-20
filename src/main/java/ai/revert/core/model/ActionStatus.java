@@ -1,0 +1,6 @@
+package ai.revert.core.model;
+
+public enum ActionStatus {
+    CREATED, POLICY_CHECKED, APPROVAL_PENDING, CAPTURED, EXECUTING,
+    SUCCEEDED, FAILED, PARTIAL, UNKNOWN_OUTCOME
+}
