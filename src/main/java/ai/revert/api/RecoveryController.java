@@ -3,9 +3,10 @@ package ai.revert.api;
 import ai.revert.core.RecoveryService;
 import ai.revert.core.model.ActionRequest;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
-/** Recovery is delegated to trusted registered handlers; callers must authenticate and authorize at deployment boundary. */
+/** Recovery requests are tied to the authenticated actor; connector conflict checks gate restore. */
 @RestController
 @RequestMapping("/api/v1/actions")
 public class RecoveryController {
@@ -16,7 +17,9 @@ public class RecoveryController {
     }
 
     @PostMapping("/recover")
-    public ResponseEntity<RecoveryService.RecoveryOutcome> recover(@RequestBody ActionRequest originalRequest) {
-        return ResponseEntity.ok(recoveryService.recover(originalRequest));
+    public ResponseEntity<RecoveryService.RecoveryOutcome> recover(@RequestBody ActionRequest body, Authentication authentication) {
+        ActionRequest request = new ActionRequest(body.requestId(), body.actionDefinitionId(), authentication.getName(),
+                body.target(), body.idempotencyKey(), body.payload());
+        return ResponseEntity.ok(recoveryService.recover(request));
     }
 }
