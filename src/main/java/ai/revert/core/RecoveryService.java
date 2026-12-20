@@ -2,7 +2,7 @@ package ai.revert.core;
 
 import ai.revert.core.model.*;
 import ai.revert.core.spi.RecoveryHandler;
-import java.util.Map;
+import ai.revert.persistence.ActionRecordStore;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -10,11 +10,17 @@ import java.util.concurrent.ConcurrentHashMap;
 public class RecoveryService {
     private final ActionRegistry registry;
     private final ActionExecutionService executions;
+    private final ActionRecordStore recordStore;
     private final Map<UUID, RecoveryOutcome> recoveryOutcomes = new ConcurrentHashMap<>();
 
     public RecoveryService(ActionRegistry registry, ActionExecutionService executions) {
+        this(registry, executions, null);
+    }
+
+    public RecoveryService(ActionRegistry registry, ActionExecutionService executions, ActionRecordStore recordStore) {
         this.registry = registry;
         this.executions = executions;
+        this.recordStore = recordStore;
     }
 
     public synchronized RecoveryOutcome recover(ActionRequest originalRequest) {
@@ -25,6 +31,7 @@ public class RecoveryService {
         if (definition.reversibility() == Reversibility.IRREVERSIBLE || definition.reversibility() == Reversibility.UNKNOWN)
             return save(originalRequest.requestId(), new RecoveryOutcome(false, false, "Action is classified as non-reversible or unknown; no automatic recovery attempted"));
         ExecutionOutcome execution = executions.outcome(originalRequest.requestId());
+        if (execution == null && recordStore != null) execution = recordStore.outcome(originalRequest.requestId());
         if (execution == null || (execution.status() != ActionStatus.SUCCEEDED && execution.status() != ActionStatus.PARTIAL))
             return save(originalRequest.requestId(), new RecoveryOutcome(false, false, "Recovery requires a known successful or partial original outcome"));
         RecoveryHandler handler = registry.recoveryHandler(definition.id());
