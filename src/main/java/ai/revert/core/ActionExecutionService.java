@@ -31,12 +31,12 @@ public class ActionExecutionService {
         ActionDefinition definition = registry.definition(request.actionDefinitionId());
         if (definition == null) throw new IllegalArgumentException("Unregistered action: " + request.actionDefinitionId());
         String scope = definition.id() + ":" + request.idempotencyKey();
-        UUID recordId = request.requestId();
-        if (recordStore != null) recordId = recordStore.create(request, definition);
         ExecutionOutcome prior = idempotencyResults.get(scope);
         if (prior != null) return prior;
         prior = outcomes.get(request.requestId());
         if (prior != null) return prior;
+        UUID recordId = request.requestId();
+        if (recordStore != null) recordId = recordStore.create(request, definition);
 
         PolicyEngine.PolicyResult decision = policy.evaluate(definition, request);
         if (recordStore != null) recordStore.recordPolicy(recordId, decision.decision(), decision.reason(), decision.decision() == PolicyDecision.ALLOW ? ActionStatus.POLICY_CHECKED : ActionStatus.FAILED);
