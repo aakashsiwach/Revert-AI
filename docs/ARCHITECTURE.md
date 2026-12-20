@@ -1,8 +1,19 @@
-# Proposed Architecture
+# Architecture
 
-Status: Design proposal. Components described here are not confirmed implemented.
+This document separates current code from planned architecture.
 
-## Implemented in the starter\n- Spring Boot Java 21 application and REST execution/recovery endpoints.\n- Registered action metadata and trusted handler registry.\n- Conservative policy decisions with human approval request/decision and explicit same-request resume.\n- PostgreSQL action records, policy/outcome updates, and append-only audit events.\n- Durable idempotency key uniqueness with SHA-256 request-content fingerprint checks.\n- AES-GCM encrypted JSON before-state storage, requiring a configured base64 32-byte key.\n- GitHub issue-label action with before-state capture, set-label mutation, and current-state conflict check before restoration.\n- Unknown/irreversible recovery is refused; recovery handlers must explicitly confirm no conflict.\n- Single-user HTTP Basic authentication; actor and approver identity are bound to authenticated principal.\n\n## Planned architecture and goals
+## Implemented in the starter
+- Spring Boot Java 21 application and REST execution/recovery endpoints.
+- Registered action metadata and trusted handler registry.
+- Conservative policy decisions with human approval request/decision and explicit same-request resume.
+- PostgreSQL action records, policy/outcome updates, and append-only audit events.
+- Durable idempotency key uniqueness with SHA-256 request-content fingerprint checks.
+- AES-GCM encrypted JSON before-state storage, requiring a configured base64 32-byte key.
+- GitHub issue-label action with before-state capture, set-label mutation, and current-state conflict check before restoration.
+- Unknown/irreversible recovery is refused; recovery handlers must explicitly confirm no conflict.
+- Single-user HTTP Basic authentication; actor and approver identity are bound to authenticated principal.
+
+## Planned architecture and goals
 Java-first Spring Boot integration; deterministic and inspectable policy/recovery; separation of action execution, metadata, persistence, and recovery; explicit partial/unknown outcomes; connector-specific semantics; minimal sensitive data capture.
 
 ## Logical components
