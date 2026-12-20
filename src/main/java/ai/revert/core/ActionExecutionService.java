@@ -3,7 +3,7 @@ package ai.revert.core;
 import ai.revert.core.model.*;
 import ai.revert.core.spi.ActionHandler;
 import ai.revert.core.spi.PolicyEngine;
-import ai.revert.persistence.ActionRecordStore;
+import ai.revert.persistence.ActionRecordStore;\nimport ai.revert.persistence.BeforeStateStore;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -12,19 +12,24 @@ import java.util.concurrent.ConcurrentHashMap;
 public class ActionExecutionService {
     private final ActionRegistry registry;
     private final PolicyEngine policy;
-    private final ActionRecordStore recordStore;
+    private final ActionRecordStore recordStore;\n    private final BeforeStateStore beforeStateStore;\n    private final Map<UUID, String> snapshotReferences = new ConcurrentHashMap<>();
     private final Map<String, Object> capturedStates = new ConcurrentHashMap<>();
     private final Map<UUID, ExecutionOutcome> outcomes = new ConcurrentHashMap<>();
     private final Map<String, ExecutionOutcome> idempotencyResults = new ConcurrentHashMap<>();
 
     public ActionExecutionService(ActionRegistry registry, PolicyEngine policy) {
-        this(registry, policy, null);
+        this(registry, policy, null, null);
     }
 
     public ActionExecutionService(ActionRegistry registry, PolicyEngine policy, ActionRecordStore recordStore) {
+        this(registry, policy, recordStore, null);
+    }
+
+    public ActionExecutionService(ActionRegistry registry, PolicyEngine policy, ActionRecordStore recordStore, BeforeStateStore beforeStateStore) {
         this.registry = registry;
         this.policy = policy;
         this.recordStore = recordStore;
+        this.beforeStateStore = beforeStateStore;
     }
 
     public synchronized ExecutionOutcome execute(ActionRequest request) {
@@ -47,9 +52,19 @@ public class ActionExecutionService {
 
         ActionHandler handler = registry.handler(definition.id());
         if (definition.beforeStateRequired()) {
-            Object snapshot = handler.captureBeforeState(request);
-            if (snapshot == null) return persistAndSave(recordId, request.requestId(), scope, new ExecutionOutcome(ActionStatus.FAILED, "Required before-state capture returned null; action not executed", Map.of(), null));
-            capturedStates.put(request.requestId().toString(), snapshot);
+            try {
+                Object snapshot = handler.captureBeforeState(request);
+                if (snapshot == null) return persistAndSave(recordId, request.requestId(), scope, new ExecutionOutcome(ActionStatus.FAILED, "Required before-state capture returned null; action not executed", Map.of(), null));
+                capturedStates.put(request.requestId(), snapshot);
+                if (beforeStateStore != null) {
+                    String reference = beforeStateStore.save(recordId, snapshot);
+                    snapshotReferences.put(request.requestId(), reference);
+                    if (recordStore != null) recordStore.recordBeforeStateReference(recordId, reference);
+                }
+            } catch (RuntimeException exception) {
+                return persistAndSave(recordId, request.requestId(), scope, new ExecutionOutcome(ActionStatus.FAILED,
+                        "Before-state capture/storage failed; action not executed. " + exception.getClass().getSimpleName(), Map.of(), null));
+            }
         }
         try {
             ExecutionOutcome result = handler.execute(request);
@@ -71,5 +86,11 @@ public class ActionExecutionService {
         return outcomes.get(id);
     }
 
-    public Object capturedState(UUID requestId) { return capturedStates.get(requestId.toString()); }\n    public ExecutionOutcome outcome(UUID requestId) { return outcomes.get(requestId); }
+    public Object capturedState(UUID requestId) {
+        Object inMemory = capturedStates.get(requestId);
+        if (inMemory != null) return inMemory;
+        String reference = snapshotReferences.get(requestId);
+        return reference != null && beforeStateStore != null ? beforeStateStore.load(reference) : null;
+    }
+    public ExecutionOutcome outcome(UUID requestId) { return outcomes.get(requestId); }
 }
