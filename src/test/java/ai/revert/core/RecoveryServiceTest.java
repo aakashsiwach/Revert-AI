@@ -18,6 +18,7 @@ class RecoveryServiceTest {
             public ExecutionOutcome execute(ActionRequest request) { return new ExecutionOutcome(ActionStatus.SUCCEEDED, "done", Map.of(), null); }
         }, new RecoveryHandler() {
             public String actionDefinitionId() { return "demo.restore"; }
+            public ConflictCheck verifyNoConflict(ActionRequest request, Object state) { return new ConflictCheck(true, "current state matches expected post-action state"); }
             public RecoveryResult recover(ActionRequest request, Object state) {
                 assertEquals(Map.of("value", "before"), state);
                 return new RecoveryResult(true, true, "restored");
