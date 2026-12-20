@@ -2,6 +2,8 @@ package ai.revert.api;
 
 import ai.revert.core.RecoveryService;
 import ai.revert.core.model.ActionRequest;
+import java.util.Map;
+import java.util.UUID;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -17,7 +19,7 @@ public class RecoveryController {
     }
 
     @PostMapping("/recover")
-    public ResponseEntity<RecoveryService.RecoveryOutcome> recover(@RequestBody ActionRequest body, Authentication authentication) {
+    public ResponseEntity<RecoveryService.RecoveryOutcome> recover(@RequestBody RecoveryRequest body, Authentication authentication) {
         ActionRequest request = new ActionRequest(body.requestId(), body.actionDefinitionId(), authentication.getName(),
                 body.target(), body.idempotencyKey(), body.payload());
         return ResponseEntity.ok(recoveryService.recover(request));
