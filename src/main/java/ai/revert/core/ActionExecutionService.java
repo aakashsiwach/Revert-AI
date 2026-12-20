@@ -13,13 +13,14 @@ public class ActionExecutionService {
     private final PolicyEngine policy;
     private final Map<String, Object> capturedStates = new ConcurrentHashMap<>();
     private final Map<UUID, ExecutionOutcome> outcomes = new ConcurrentHashMap<>();
+    private final Map<String, ExecutionOutcome> idempotencyResults = new ConcurrentHashMap<>();
 
     public ActionExecutionService(ActionRegistry registry, PolicyEngine policy) {
         this.registry = registry;
         this.policy = policy;
     }
 
-    public ExecutionOutcome execute(ActionRequest request) {
+    public synchronized ExecutionOutcome execute(ActionRequest request) {
         ActionDefinition definition = registry.definition(request.actionDefinitionId());
         if (definition == null) throw new IllegalArgumentException("Unregistered action: " + request.actionDefinitionId());
         ExecutionOutcome prior = outcomes.get(request.requestId());
@@ -43,6 +44,6 @@ public class ActionExecutionService {
                     "Handler threw; external effect may have occurred. Reconcile before retry. " + exception.getClass().getSimpleName(), Map.of(), null));
         }
     }
-    private ExecutionOutcome save(UUID id, ExecutionOutcome outcome) { outcomes.putIfAbsent(id, outcome); return outcomes.get(id); }
+    private ExecutionOutcome save(UUID id, ExecutionOutcome outcome) {\n        outcomes.putIfAbsent(id, outcome);\n        return outcomes.get(id);\n    }
     public Object capturedState(UUID requestId) { return capturedStates.get(requestId.toString()); }
 }
