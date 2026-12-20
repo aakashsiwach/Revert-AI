@@ -16,6 +16,7 @@ public class ActionExecutionService {
     private final ActionRecordStore recordStore;
     private final BeforeStateStore beforeStateStore;
     private final Map<UUID, String> snapshotReferences = new ConcurrentHashMap<>();
+    private final Map<UUID, UUID> recordIds = new ConcurrentHashMap<>();
     private final Map<UUID, Object> capturedStates = new ConcurrentHashMap<>();
     private final Map<UUID, ExecutionOutcome> outcomes = new ConcurrentHashMap<>();
     private final Map<String, ExecutionOutcome> idempotencyResults = new ConcurrentHashMap<>();
@@ -45,6 +46,7 @@ public class ActionExecutionService {
         if (prior != null) return prior;
         UUID recordId = request.requestId();
         if (recordStore != null) recordId = recordStore.create(request, definition);
+        recordIds.put(request.requestId(), recordId);
 
         PolicyEngine.PolicyResult decision = policy.evaluate(definition, request);
         if (recordStore != null) recordStore.recordPolicy(recordId, decision.decision(), decision.reason(), decision.decision() == PolicyDecision.ALLOW ? ActionStatus.POLICY_CHECKED : ActionStatus.FAILED);
@@ -96,4 +98,5 @@ public class ActionExecutionService {
         return reference != null && beforeStateStore != null ? beforeStateStore.load(reference) : null;
     }
     public ExecutionOutcome outcome(UUID requestId) { return outcomes.get(requestId); }
+    public UUID recordId(UUID requestId) { return recordIds.getOrDefault(requestId, requestId); }
 }
