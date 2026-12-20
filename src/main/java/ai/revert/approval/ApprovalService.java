@@ -51,6 +51,13 @@ public class ApprovalService {
                 approve ? ApprovalStatus.APPROVED : ApprovalStatus.REJECTED, decisionBy, reason, current.expiresAt());
     }
 
+    public ApprovalStatus latestStatus(UUID actionRecordId) {
+        var statuses = jdbc.query(
+                "SELECT status FROM action_approval WHERE action_record_id=? ORDER BY requested_at DESC LIMIT 1",
+                (rs, row) -> ApprovalStatus.valueOf(rs.getString("status")), actionRecordId);
+        return statuses.isEmpty() ? null : statuses.get(0);
+    }
+
     public ApprovalRequest get(UUID id) {
         return jdbc.queryForObject("SELECT id, action_record_id, requested_by, status, decision_by, decision_reason, expires_at FROM action_approval WHERE id=?",
                 (rs, row) -> new ApprovalRequest(rs.getObject("id", UUID.class), rs.getObject("action_record_id", UUID.class),
