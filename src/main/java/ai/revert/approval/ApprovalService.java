@@ -36,7 +36,10 @@ public class ApprovalService {
         if (current.requestedBy().equals(decisionBy)) throw new IllegalArgumentException("Requester cannot approve their own action");
         if (current.expiresAt().isBefore(Instant.now())) {
             jdbc.update("UPDATE action_approval SET status='EXPIRED' WHERE id=? AND status='PENDING'", approvalId);
-            throw new IllegalStateException("Approval request expired");
+            jdbc.update("INSERT INTO action_audit_event (action_record_id, event_type, actor, detail) VALUES (?, 'APPROVAL_EXPIRED', 'system', CAST(? AS jsonb))",
+                    current.actionRecordId(), "{\"approvalId\":\""+approvalId+"\"}");
+            return new ApprovalRequest(approvalId, current.actionRecordId(), current.requestedBy(),
+                    ApprovalStatus.EXPIRED, null, "Approval expired", current.expiresAt());
         }
         String status = approve ? "APPROVED" : "REJECTED";
         int changed = jdbc.update("UPDATE action_approval SET status=?, decision_by=?, decision_reason=?, decided_at=now() WHERE id=? AND status='PENDING'",
