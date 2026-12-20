@@ -1,4 +1,4 @@
-name: CI
+name: Revert AI - Java 21 and PostgreSQL verification
 on:
   push:
     branches: [main]
