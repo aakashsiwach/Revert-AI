@@ -1,0 +1,25 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: revert_ai
+      POSTGRES_USER: revert
+      POSTGRES_PASSWORD: revert
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U revert -d revert_ai"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  app:
+    build: .
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/revert_ai
+      SPRING_DATASOURCE_USERNAME: revert
+      SPRING_DATASOURCE_PASSWORD: revert
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
