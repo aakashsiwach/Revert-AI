@@ -39,7 +39,8 @@ Exit gate: controlled demo action durably tracked and verified.
 - [x] Unit coverage for owner validation, conflict gating, preview non-mutation, and verified/unverified results.
 - [x] Guarded retry after failed recovery with fresh checks; completed outcomes are cached.
 - [x] Durable recovery attempt history with audit events.
-- [ ] Cross-process recovery idempotency/locking and connector-specific retry reconciliation.
+- [x] Cross-process recovery execution locking with an expiring database lease.
+- [ ] Recovery attempt idempotency keys, lease renewal, and connector-specific retry reconciliation.
 - [ ] Full connector-level end-to-end tests and partial-state scenarios.
 
 Exit gate: safe end-to-end recovery demo passes; unsafe recovery is refused.
