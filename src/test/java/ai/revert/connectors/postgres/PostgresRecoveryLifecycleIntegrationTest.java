@@ -5,7 +5,8 @@ import ai.revert.core.ActionRegistry;
 import ai.revert.core.RecoveryService;
 import ai.revert.core.model.ActionRequest;
 import ai.revert.persistence.ActionRecordStore;
-import ai.revert.persistence.BeforeStateStore;\nimport ai.revert.persistence.AuditIntegrityService;
+import ai.revert.persistence.BeforeStateStore;
+import ai.revert.persistence.AuditIntegrityService;
 import com.fasterxml.jackson.databind.JsonNode;
 import ai.revert.policy.ConservativePolicyEngine;
 import org.junit.jupiter.api.Test;
@@ -23,7 +24,8 @@ class PostgresRecoveryLifecycleIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired ActionRegistry registry;
     @Autowired ActionRecordStore records;
-    @Autowired BeforeStateStore beforeStates;\n    @Autowired AuditIntegrityService auditIntegrity;
+    @Autowired BeforeStateStore beforeStates;
+    @Autowired AuditIntegrityService auditIntegrity;
 
     @Test
     void registeredPostgresActionExecutesPreviewsRecoversAndPersistsVerifiedHistory() {
@@ -77,7 +79,7 @@ class PostgresRecoveryLifecycleIntegrationTest {
         assertTrue(attempts.get(0).verified());
         assertEquals("original", current);
         assertTrue(auditIntegrity.verify(requestId).verified());
-        jdbc.update("UPDATE action_audit_event SET detail='{"tampered":true}'::jsonb WHERE id=(SELECT MIN(id) FROM action_audit_event WHERE action_record_id=? AND event_hash IS NOT NULL)", requestId);
+        jdbc.update("UPDATE action_audit_event SET detail=?::jsonb WHERE id=(SELECT MIN(id) FROM action_audit_event WHERE action_record_id=? AND event_hash IS NOT NULL)", "{\"tampered\":true}", requestId);
         assertFalse(auditIntegrity.verify(requestId).verified());
     }
     @Test
