@@ -75,6 +75,7 @@ class RecoveryServiceTest {
         verify(records, never()).recoveryOutcome(any());
         verify(records, never()).recordRecoveryOutcome(any(), any());
         verify(records, never()).recordRecoveryAttempt(any(), any());
+        verify(records, never()).recordRecoveryResult(any(), any());
     }
 
     @Test void durableRecoveryRejectsMismatchedTargetReceipt() {
