@@ -45,4 +45,19 @@ class RecoveryControllerTest {
 
         assertEquals(404, response.getStatusCode().value());
     }
+    @Test
+    void recoveryAttemptsReturnsNotFoundForNoOwnerVisibleHistory() {
+        RecoveryService service = mock(RecoveryService.class);
+        RecoveryController controller = new RecoveryController(service);
+        Authentication authentication = mock(Authentication.class);
+        when(authentication.getName()).thenReturn("owner");
+        UUID recordId = UUID.randomUUID();
+        when(service.recoveryAttempts(recordId, "owner")).thenReturn(java.util.List.of());
+
+        var response = controller.recoveryAttempts(recordId, authentication);
+
+        assertEquals(404, response.getStatusCode().value());
+        verify(service).recoveryAttempts(recordId, "owner");
+    }
+
 }
