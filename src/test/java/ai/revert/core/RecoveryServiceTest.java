@@ -72,6 +72,7 @@ class RecoveryServiceTest {
         assertFalse(result.completed());
         assertTrue(result.message().contains("not owned"));
         verify(records).findForActor(request.requestId(), "attacker");
+        verify(records, never()).recoveryOutcome(any());
     }
 
     @Test void durableRecoveryRejectsMismatchedTargetReceipt() {
