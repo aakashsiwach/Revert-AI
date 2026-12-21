@@ -23,10 +23,11 @@ Exit gate: core model tests pass and action semantics documented.
 ## Phase 2 — Capture, execute, verify
 - [x] PostgreSQL persistence and Flyway migrations.
 - [x] Before-state capture contract and safe connector examples.
-- [x] Execution adapter and durable request fingerprint idempotency.
+- [x] Execution adapter, durable request fingerprint idempotency, and cross-process execution lease.
 - [x] Explicit success/failure/partial/unknown outcome handling.
 - [x] Audit events and actor-scoped action receipt.
-- [ ] Timeout, unknown-outcome reconciliation, and duplicate-request integration tests.
+- [x] Duplicate-request and execution-lease persistence tests.
+- [ ] Timeout and unknown-outcome reconciliation integration tests.
 
 Exit gate: controlled demo action durably tracked and verified.
 
