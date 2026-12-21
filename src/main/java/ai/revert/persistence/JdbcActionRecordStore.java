@@ -153,6 +153,27 @@ public class JdbcActionRecordStore implements ActionRecordStore {
     }
 
     @Override @Transactional
+    public boolean claimExecution(UUID recordId, UUID lockToken, java.time.Duration lease) {
+        var claimed = jdbc.query("""
+                INSERT INTO action_execution_lock (action_record_id, lock_token, lease_until)
+                VALUES (?, ?, now() + (? * interval '1 second'))
+                ON CONFLICT (action_record_id) DO UPDATE SET
+                    lock_token = EXCLUDED.lock_token,
+                    lease_until = EXCLUDED.lease_until,
+                    updated_at = now()
+                WHERE action_execution_lock.lease_until < now()
+                RETURNING lock_token
+                """,
+                (rs, row) -> rs.getObject("lock_token", UUID.class), recordId, lockToken, lease.toSeconds());
+        return claimed.size() == 1 && lockToken.equals(claimed.get(0));
+    }
+
+    @Override @Transactional
+    public void releaseExecution(UUID recordId, UUID lockToken) {
+        jdbc.update("DELETE FROM action_execution_lock WHERE action_record_id=? AND lock_token=?", recordId, lockToken);
+    }
+
+    @Override @Transactional
     public void releaseRecovery(UUID recordId, UUID lockToken) {
         jdbc.update("DELETE FROM action_recovery_lock WHERE action_record_id=? AND lock_token=?", recordId, lockToken);
     }
