@@ -6,6 +6,9 @@ RUN mvn -B -DskipTests package
 
 FROM eclipse-temurin:21-jre
 WORKDIR /app
-COPY --from=build /workspace/target/revert-ai-0.1.0-SNAPSHOT.jar app.jar
+RUN groupadd --system --gid 10001 revertai && useradd --system --uid 10001 --gid revertai --home-dir /app --no-create-home revertai
+COPY --from=build --chown=revertai:revertai /workspace/target/revert-ai-0.1.0-SNAPSHOT.jar app.jar
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError"
+USER 10001:10001
 EXPOSE 8080
 ENTRYPOINT ["java","-jar","/app/app.jar"]
