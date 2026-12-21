@@ -37,7 +37,9 @@ Exit gate: controlled demo action durably tracked and verified.
 - [x] Recovery authorization against authenticated owner and durable action receipt.
 - [x] Recovery outcome persistence and audit; connector post-recovery verification contract with GitHub labels implementation.
 - [x] Unit coverage for owner validation, conflict gating, preview non-mutation, and verified/unverified results.
-- [ ] Recovery retry/idempotency semantics and explicit attempt history.
+- [x] Guarded retry after failed recovery with fresh checks; completed outcomes are cached.
+- [x] Durable recovery attempt history with audit events.
+- [ ] Cross-process recovery idempotency/locking and connector-specific retry reconciliation.
 - [ ] Full connector-level end-to-end tests and partial-state scenarios.
 
 Exit gate: safe end-to-end recovery demo passes; unsafe recovery is refused.
