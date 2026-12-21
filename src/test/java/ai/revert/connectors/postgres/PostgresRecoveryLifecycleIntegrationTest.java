@@ -112,7 +112,7 @@ class PostgresRecoveryLifecycleIntegrationTest {
                     encryption_key_id=(SELECT encryption_key_id FROM action_before_state WHERE action_record_id=?)
                 WHERE action_record_id=?
                 """, recordId, recordId, recordId, otherRecordId);
-        assertThrows(IllegalStateException.class, () -> beforeStates.load(otherRecordId.toString()));
+        RuntimeException swappedSnapshotFailure = assertThrows(RuntimeException.class, () -> beforeStates.load(otherRecordId.toString()));\n        assertTrue(swappedSnapshotFailure.getMessage().contains(\"Before-state decryption failed\"));
     }
 
     @Test
