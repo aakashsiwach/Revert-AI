@@ -1,6 +1,6 @@
 # Roadmap and Milestone Gates
 
-This is a milestone plan, not a day-by-day schedule. Repository baseline: not started.
+This is a milestone plan, not a day-by-day schedule. Repository baseline: active implementation in progress; source status is summarized in AI_CONTEXT.md and README.md.
 
 ## Phase 0 — Product definition and validation
 - [x] Canonical context and product specification drafted in repository.
@@ -31,12 +31,14 @@ Exit gate: core model tests pass and action semantics documented.
 Exit gate: controlled demo action durably tracked and verified.
 
 ## Phase 3 — Recovery and compensation
-- [ ] Registered deterministic recovery handlers.
-- [ ] Recovery plan preview.
-- [ ] Preconditions and concurrency conflict checks.
-- [ ] Recovery authorization and idempotency.
-- [ ] Recovery outcome verification and audit.
-- [ ] Conflict, failure, and partial-state tests.
+- [x] Registered deterministic recovery handlers.
+- [x] Read-only recovery plan preview endpoint (eligibility and connector conflict checks).
+- [x] Preconditions and concurrency conflict checks (connector-specific).
+- [x] Recovery authorization against authenticated owner and durable action receipt.
+- [x] Recovery outcome persistence and audit; connector post-recovery verification contract with GitHub labels implementation.
+- [x] Unit coverage for owner validation, conflict gating, preview non-mutation, and verified/unverified results.
+- [ ] Recovery retry/idempotency semantics and explicit attempt history.
+- [ ] Full connector-level end-to-end tests and partial-state scenarios.
 
 Exit gate: safe end-to-end recovery demo passes; unsafe recovery is refused.
 
