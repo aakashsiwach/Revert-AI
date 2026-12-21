@@ -24,6 +24,7 @@ public class ActionExecutionService {
     private final Map<UUID, Object> capturedStates = new ConcurrentHashMap<>();
     private final Map<UUID, ExecutionOutcome> outcomes = new ConcurrentHashMap<>();
     private final Map<String, ExecutionOutcome> idempotencyResults = new ConcurrentHashMap<>();
+    private final Map<String, String> idempotencyFingerprints = new ConcurrentHashMap<>();
 
     public ActionExecutionService(ActionRegistry registry, PolicyEngine policy) {
         this(registry, policy, null, null, null);
@@ -50,6 +51,10 @@ public class ActionExecutionService {
         ActionDefinition definition = registry.definition(request.actionDefinitionId());
         if (definition == null) throw new IllegalArgumentException("Unregistered action: " + request.actionDefinitionId());
         String scope = definition.id() + ":" + request.idempotencyKey();
+        String requestFingerprint = localFingerprint(request);
+        String knownFingerprint = idempotencyFingerprints.get(scope);
+        if (knownFingerprint != null && !knownFingerprint.equals(requestFingerprint))
+            throw new IllegalStateException("Idempotency key reused with a different request payload");
         UUID recordId = recordIds.getOrDefault(request.requestId(), request.requestId());
         ExecutionOutcome prior = idempotencyResults.get(scope);
         boolean approvedResume = false;
@@ -59,6 +64,7 @@ public class ActionExecutionService {
                 // fingerprint and map duplicate request IDs to the canonical receipt.
                 recordId = recordStore.create(request, definition).id();
                 recordIds.put(request.requestId(), recordId);
+                idempotencyFingerprints.putIfAbsent(scope, requestFingerprint);
             }
             ApprovalStatus approval = approvalService == null ? null : approvalService.latestStatus(recordId);
             if (approval == ApprovalStatus.APPROVED) approvedResume = true;
@@ -76,6 +82,7 @@ public class ActionExecutionService {
             ActionRecordStore.RecordCreation creation = recordStore.create(request, definition);
             recordId = creation.id();
             recordIds.put(request.requestId(), recordId);
+            idempotencyFingerprints.putIfAbsent(scope, requestFingerprint);
             existingRecord = !creation.created();
             if (existingRecord) {
                 ExecutionOutcome persisted = recordStore.outcome(recordId);
@@ -190,6 +197,23 @@ public class ActionExecutionService {
         outcomes.putIfAbsent(id, outcome);
         idempotencyResults.putIfAbsent(scope, outcomes.get(id));
         return outcomes.get(id);
+    }
+
+    private String localFingerprint(ActionRequest request) {
+        return canonical(Map.of("actionDefinitionId", request.actionDefinitionId(), "actor", request.actor(),
+                "target", request.target(), "payload", request.payload()));
+    }
+
+    private String canonical(Object value) {
+        if (value == null) return "null";
+        if (value instanceof Map<?, ?> map) {
+            var sorted = new java.util.TreeMap<String, String>();
+            map.forEach((key, item) -> sorted.put(String.valueOf(key), canonical(item)));
+            return "map:" + sorted;
+        }
+        if (value instanceof java.util.Collection<?> collection)
+            return "list:" + collection.stream().map(this::canonical).toList();
+        return value.getClass().getName() + ":" + value;
     }
 
     public Object capturedState(UUID requestId) {
