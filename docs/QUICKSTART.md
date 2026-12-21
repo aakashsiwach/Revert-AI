@@ -109,7 +109,9 @@ curl -u "$REVERT_AI_API_USERNAME:$REVERT_AI_API_PASSWORD" \
   -d '<same original action request JSON>'
 ```
 
-Reuse the same `Idempotency-Key` to replay a recorded recovery attempt without rerunning its connector handler. Use a new key only for a deliberate retry after a failed attempt has passed fresh conflict and safety checks. Keys are 1-128 characters from letters, digits, dot, underscore, colon, or hyphen.\n\nPreview recovery first (read-only):
+Reuse the same `Idempotency-Key` to replay a recorded recovery attempt without rerunning its connector handler. Use a new key only for a deliberate retry after a failed attempt has passed fresh conflict and safety checks. Keys are 1-128 characters from letters, digits, dot, underscore, colon, or hyphen.
+
+Preview recovery first (read-only):
 
 ```bash
 curl -u "$REVERT_AI_API_USERNAME:$REVERT_AI_API_PASSWORD" \
