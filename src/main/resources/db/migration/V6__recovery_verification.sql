@@ -1,0 +1,2 @@
+ALTER TABLE action_recovery
+    ADD COLUMN verified BOOLEAN NOT NULL DEFAULT FALSE;
