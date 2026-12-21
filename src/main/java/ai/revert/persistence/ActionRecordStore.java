@@ -22,6 +22,7 @@ public interface ActionRecordStore {
     ExecutionOutcome outcome(UUID requestId);
     RecoveryOutcome recoveryOutcome(UUID recordId);
     void recordRecoveryOutcome(UUID recordId, RecoveryOutcome outcome);
+    void recordRecoveryResult(UUID recordId, RecoveryOutcome outcome);
     void recordRecoveryAttempt(UUID recordId, RecoveryOutcome outcome);
     boolean claimRecovery(UUID recordId, UUID lockToken, java.time.Duration lease);
     boolean claimExecution(UUID recordId, UUID lockToken, java.time.Duration lease);
