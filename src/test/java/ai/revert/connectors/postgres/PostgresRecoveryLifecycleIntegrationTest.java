@@ -46,7 +46,7 @@ class PostgresRecoveryLifecycleIntegrationTest {
         assertEquals(requestId, restartedExecutions.recordId(replayRequestId), "durable replay maps to canonical receipt");
         var reusedKeyWithChangedPayload = new ActionRequest(UUID.randomUUID(), request.actionDefinitionId(), request.actor(),
                 request.target(), request.idempotencyKey(), Map.of("itemId", itemId.toString(), "value", "different"));
-        assertThrows(IllegalStateException.class, () -> executions.execute(reusedKeyWithChangedPayload));
+        assertThrows(ai.revert.persistence.IdempotencyConflictException.class, () -> executions.execute(reusedKeyWithChangedPayload));
         assertTrue(records.requestMatches(requestId, request));
         var forged = new ActionRequest(requestId, request.actionDefinitionId(), request.actor(), request.target(),
                 request.idempotencyKey(), Map.of("itemId", itemId.toString(), "value", "different"));
