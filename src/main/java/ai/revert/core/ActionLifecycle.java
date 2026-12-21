@@ -20,6 +20,7 @@ public final class ActionLifecycle {
     private ActionLifecycle() {}
 
     public static boolean canTransition(ActionStatus current, ActionStatus next) {
+        if (current == null || next == null) return false;
         if (current == next) return current == ActionStatus.FAILED;
         return TRANSITIONS.getOrDefault(current, EnumSet.noneOf(ActionStatus.class)).contains(next);
     }
