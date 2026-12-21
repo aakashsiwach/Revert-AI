@@ -1,6 +1,7 @@
 package ai.revert.core;
 
 import ai.revert.persistence.ActionRecordStore;
+import ai.revert.policy.ConservativePolicyEngine;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -13,7 +14,7 @@ class RecoveryStatusTest {
         ActionRecordStore records = mock(ActionRecordStore.class);
         UUID recordId = UUID.randomUUID();
         RecoveryService service = new RecoveryService(new ActionRegistry(),
-                new ActionExecutionService(new ActionRegistry(), request -> null), records, null);
+                new ActionExecutionService(new ActionRegistry(), new ConservativePolicyEngine()), records, null);
         when(records.findForActor(recordId, "intruder")).thenReturn(null);
 
         assertNull(service.recoveryStatus(recordId, "intruder"));
