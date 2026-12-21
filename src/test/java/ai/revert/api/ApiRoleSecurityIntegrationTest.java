@@ -5,7 +5,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -19,11 +18,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ApiRoleSecurityIntegrationTest {
     @Autowired MockMvc mvc;
 
+    private String basic(String username, String password) {
+        return "Basic " + java.util.Base64.getEncoder().encodeToString(
+                (username + ":" + password).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
     @Test
     void actionCatalogIsAvailableOnlyToRequesterRole() throws Exception {
-        mvc.perform(get("/api/v1/actions").with(httpBasic("api-user", "long-api-password-012345")))
+        mvc.perform(get("/api/v1/actions").header("Authorization", basic("api-user", "long-api-password-012345")))
                 .andExpect(status().isOk());
-        mvc.perform(get("/api/v1/actions").with(httpBasic("reviewer", "long-approver-password-012345")))
+        mvc.perform(get("/api/v1/actions").header("Authorization", basic("reviewer", "long-approver-password-012345")))
                 .andExpect(status().isForbidden());
     }
 }
