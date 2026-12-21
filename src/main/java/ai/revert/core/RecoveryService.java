@@ -77,22 +77,32 @@ public class RecoveryService {
                 return restored;
             }
         }
-        // Failed/blocked attempts may be retried, but the fresh conflict check must pass.
-        RecoveryPlan plan = preview(request);
-        if (!plan.eligible()) return save(request.requestId(), new RecoveryOutcome(false, false, false, plan.message()));
-        RecoveryHandler handler = registry.recoveryHandler(definition.id());
-        Object snapshot = snapshot(request.requestId(), recordId);
+        UUID lockToken = UUID.randomUUID();
+        boolean leaseClaimed = false;
+        if (recordStore != null) {
+            leaseClaimed = recordStore.claimRecovery(recordId, lockToken, java.time.Duration.ofMinutes(30));
+            if (!leaseClaimed) return denied("Another recovery attempt is in progress for this action");
+        }
         try {
-            RecoveryHandler.RecoveryResult result = handler.recover(request, snapshot);
-            if (!result.completed()) return save(request.requestId(), new RecoveryOutcome(false, result.exactRestore(), false, result.message()));
-            RecoveryHandler.Verification verification = handler.verifyRecoveredState(request, snapshot, result);
-            String message = result.message() + (verification.verified()
-                    ? " Post-recovery verification passed: " + verification.message()
-                    : " Recovery handler completed, but post-recovery state is not verified: " + verification.message());
-            return save(request.requestId(), new RecoveryOutcome(true, result.exactRestore(), verification.verified(), message));
-        } catch (RuntimeException exception) {
-            return save(request.requestId(), new RecoveryOutcome(false, false, false,
-                    "Recovery handler threw; inspect target state before retry. " + exception.getClass().getSimpleName()));
+            // Failed attempts may be retried only after fresh checks and a cross-process lease.
+            RecoveryPlan plan = preview(request);
+            if (!plan.eligible()) return save(request.requestId(), new RecoveryOutcome(false, false, false, plan.message()));
+            RecoveryHandler handler = registry.recoveryHandler(definition.id());
+            Object snapshot = snapshot(request.requestId(), recordId);
+            try {
+                RecoveryHandler.RecoveryResult result = handler.recover(request, snapshot);
+                if (!result.completed()) return save(request.requestId(), new RecoveryOutcome(false, result.exactRestore(), false, result.message()));
+                RecoveryHandler.Verification verification = handler.verifyRecoveredState(request, snapshot, result);
+                String message = result.message() + (verification.verified()
+                        ? " Post-recovery verification passed: " + verification.message()
+                        : " Recovery handler completed, but post-recovery state is not verified: " + verification.message());
+                return save(request.requestId(), new RecoveryOutcome(true, result.exactRestore(), verification.verified(), message));
+            } catch (RuntimeException exception) {
+                return save(request.requestId(), new RecoveryOutcome(false, false, false,
+                        "Recovery handler threw; inspect target state before retry. " + exception.getClass().getSimpleName()));
+            }
+        } finally {
+            if (leaseClaimed) recordStore.releaseRecovery(recordId, lockToken);
         }
     }
 
