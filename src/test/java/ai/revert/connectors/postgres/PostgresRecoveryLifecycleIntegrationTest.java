@@ -94,4 +94,19 @@ class PostgresRecoveryLifecycleIntegrationTest {
         assertEquals("ci-key", keyId);
     }
 
+    @Test
+    void recoveryLeaseCanBeRenewedOnlyByCurrentOwnerToken() {
+        UUID recordId = UUID.randomUUID();
+        ActionRequest request = new ActionRequest(recordId, PostgresDemoRecordHandler.ACTION_ID, "lease-test-user",
+                "demo-item:lease", "lease-key-" + recordId,
+                Map.of("itemId", UUID.randomUUID().toString(), "value", "next"));
+        records.create(request, registry.definition(request.actionDefinitionId()));
+        UUID ownerToken = UUID.randomUUID();
+
+        assertTrue(records.claimRecovery(recordId, ownerToken, java.time.Duration.ofMinutes(1)));
+        assertTrue(records.renewRecovery(recordId, ownerToken, java.time.Duration.ofMinutes(2)));
+        assertFalse(records.renewRecovery(recordId, UUID.randomUUID(), java.time.Duration.ofMinutes(2)));
+        records.releaseRecovery(recordId, ownerToken);
+    }
+
 }
