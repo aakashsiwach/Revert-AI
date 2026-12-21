@@ -70,7 +70,7 @@ Exit gate: new developer can run example from clean checkout.
 Exit gate: evidence guides next investment; roadmap revised from feedback.
 
 ## Phase 6 — Hardening and possible hosted offering
-- [ ] Multi-user access control and tenant isolation (current starter supports one requester plus optional separate approver only).
+- [ ] Multi-user access control and tenant isolation (current starter supports one requester plus optional separate approver only; API role gates are integration-tested).
 - [ ] Secret/key management and encryption review.
 - [ ] Retention, deletion, and export controls.
 - [ ] Approval UI, policy administration, and audit export.
