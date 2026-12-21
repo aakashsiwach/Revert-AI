@@ -45,10 +45,10 @@ Exit gate: controlled demo action durably tracked and verified.
 Exit gate: safe end-to-end recovery demo passes; unsafe recovery is refused.
 
 ## Phase 4 — Connector vertical slice and developer experience
-- [ ] Select one GitHub and one PostgreSQL demo mutation.
-- [ ] Document connector permissions and semantics.
-- [ ] Spring Boot starter configuration and extension points.
-- [ ] REST API and example application.
+- [x] Select one GitHub issue-label mutation and one restricted PostgreSQL demo-record mutation.
+- [x] Document connector permissions and semantics.
+- [x] Spring Boot starter configuration and extension points.
+- [x] REST API and two connector examples (standalone example application remains planned).
 - [ ] Docker Compose and quickstart.
 - [ ] CI build, tests, formatting, and dependency/security checks.
 
