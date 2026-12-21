@@ -83,4 +83,6 @@ If documents conflict, report the discrepancy and do not guess. Code does not au
 - Do not change product direction without an explicit decision in docs/DECISIONS.md.
 
 ## Current stage
-Stage 0: product definition and repository context. No product code is confirmed implemented. Next gate: validate MVP boundary, settle open design decisions, then scaffold a tested vertical slice.
+Stage 1: core safety and persistence vertical slice implemented in source with tests and CI verification. Existing capabilities include guarded action execution, conservative reversibility/policy handling, encrypted before-state snapshots, durable PostgreSQL lifecycle and audit records, actor-scoped receipt/audit APIs, approval tracking, and a GitHub issue-label connector with conflict checks. Recovery is limited to trusted registered handlers, refuses unknown/irreversible actions, requires successful/partial outcomes and required snapshots, performs a handler conflict check, and now validates durable receipt ownership plus action/target consistency when persistence is configured.
+
+Next milestones: durable recovery lifecycle/outcome records and retry semantics; recovery plan preview plus post-recovery verification; production-grade tenant authentication/authorization; connector-level end-to-end tests; tamper-evident audit design; security hardening and starter ergonomics. Keep implementation claims tied to source and tests.
