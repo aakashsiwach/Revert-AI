@@ -25,13 +25,15 @@ public class JdbcBeforeStateStore implements BeforeStateStore {
     private static final int NONCE_BYTES = 12;
     private final JdbcTemplate jdbc;
     private final ObjectMapper mapper;
-    private final Environment environment;\n    private final ActionRecordStore records;
+    private final Environment environment;
+    private final ActionRecordStore records;
     private final SecureRandom random = new SecureRandom();
 
     public JdbcBeforeStateStore(JdbcTemplate jdbc, ObjectMapper mapper, Environment environment, ActionRecordStore records) {
         this.jdbc = jdbc;
         this.mapper = mapper;
-        this.environment = environment;\n        this.records = records;
+        this.environment = environment;
+        this.records = records;
     }
 
     @Override @Transactional
