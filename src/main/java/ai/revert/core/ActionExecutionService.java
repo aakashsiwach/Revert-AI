@@ -63,7 +63,8 @@ public class ActionExecutionService {
             ApprovalStatus approval = approvalService == null ? null : approvalService.latestStatus(recordId);
             if (approval == ApprovalStatus.APPROVED) approvedResume = true;
             else if (approval == ApprovalStatus.REJECTED || approval == ApprovalStatus.EXPIRED)
-                return new ExecutionOutcome(ActionStatus.FAILED, "Human approval was " + approval.name().toLowerCase(), Map.of(), null);
+                return persistAndSave(recordId, request.requestId(), scope,
+                        new ExecutionOutcome(ActionStatus.FAILED, "Human approval was " + approval.name().toLowerCase(), Map.of(), null));
             else return prior;
         }
         prior = outcomes.get(request.requestId());
@@ -88,8 +89,9 @@ public class ActionExecutionService {
                     ApprovalStatus approval = approvalService == null ? null : approvalService.latestStatus(recordId);
                     if (approval != ApprovalStatus.APPROVED) {
                         if (approval == ApprovalStatus.REJECTED || approval == ApprovalStatus.EXPIRED)
-                            return save(request.requestId(), scope, new ExecutionOutcome(ActionStatus.FAILED,
-                                    "Human approval was " + approval.name().toLowerCase(), Map.of(), null));
+                            return persistAndSave(recordId, request.requestId(), scope,
+                                    new ExecutionOutcome(ActionStatus.FAILED,
+                                            "Human approval was " + approval.name().toLowerCase(), Map.of(), null));
                         var pending = approvalService == null ? null : approvalService.pending(recordId);
                         return save(request.requestId(), scope, new ExecutionOutcome(ActionStatus.APPROVAL_PENDING,
                                 "Waiting for human approval", pending == null ? Map.of() :
