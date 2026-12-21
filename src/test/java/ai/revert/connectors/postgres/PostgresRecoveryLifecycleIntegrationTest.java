@@ -33,6 +33,10 @@ class PostgresRecoveryLifecycleIntegrationTest {
         RecoveryService recovery = new RecoveryService(registry, executions, records);
 
         var executed = executions.execute(request);
+        assertTrue(records.requestMatches(requestId, request));
+        var forged = new ActionRequest(requestId, request.actionDefinitionId(), request.actor(), request.target(),
+                request.idempotencyKey(), Map.of("itemId", itemId.toString(), "value", "different"));
+        assertFalse(records.requestMatches(requestId, forged));
         var preview = recovery.preview(request);
         var recovered = recovery.recover(request);
         var status = recovery.recoveryStatus(requestId, "integration-user");
