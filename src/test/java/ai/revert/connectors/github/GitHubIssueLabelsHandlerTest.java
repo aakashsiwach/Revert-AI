@@ -70,4 +70,25 @@ class GitHubIssueLabelsHandlerTest {
         server.verify();
     }
 
+    @Test
+    void providerErrorDuringMutationIsPropagatedForUnknownOutcomeHandling() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        String issue = "https://api.github.com/repos/acme/demo/issues/123";
+        String labels = issue + "/labels";
+        server.expect(requestTo(issue)).andExpect(method(org.springframework.http.HttpMethod.GET))
+                .andRespond(withSuccess("{\"labels\":[{\"name\":\"old\"}]}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(labels)).andExpect(method(org.springframework.http.HttpMethod.PUT))
+                .andRespond(withStatus(org.springframework.http.HttpStatus.GATEWAY_TIMEOUT)
+                        .contentType(MediaType.APPLICATION_JSON).body("{\"message\":\"upstream timeout\"}"));
+        var request = new ActionRequest(UUID.randomUUID(), GitHubIssueLabelsHandler.ACTION_ID, "tester",
+                "acme/demo#123", "github-labels-timeout", Map.of("owner", "acme", "repo", "demo",
+                "issueNumber", 123, "labels", List.of("new")));
+        var handler = new GitHubIssueLabelsHandler("test-token", builder);
+
+        handler.captureBeforeState(request);
+        assertThrows(org.springframework.web.client.RestClientResponseException.class, () -> handler.execute(request));
+        server.verify();
+    }
+
 }
