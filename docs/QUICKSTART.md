@@ -21,6 +21,9 @@ Set the values in your shell or a local, untracked environment file:
 ```bash
 export REVERT_AI_API_USERNAME="local-user"
 export REVERT_AI_API_PASSWORD="<at-least-16-char-password>"
+# Optional separate approver account; must use a different username
+export REVERT_AI_APPROVER_USERNAME="reviewer"
+export REVERT_AI_APPROVER_PASSWORD="<at-least-16-char-password>"
 export REVERT_AI_GITHUB_TOKEN="<github-token>"
 export REVERT_AI_STATE_ENCRYPTION_KEY="<base64-32-byte-key>"
 export SPRING_DATASOURCE_URL="jdbc:postgresql://localhost:5432/revert_ai"
@@ -146,7 +149,7 @@ The connector captures the prior value, updates only the matching row with a par
 
 ## Security notes
 
-The starter uses configured HTTP Basic authentication and derives action/approver identity from the authenticated principal. This is a single-user starter configuration. Use OAuth/OIDC, role-based approval policy, secret management, TLS, and a security review before production exposure.
+The starter uses configured HTTP Basic authentication and derives action/approver identity from the authenticated principal. The action API user is single-user by default; an optional separate in-memory `ROLE_APPROVER` account can be configured to make approvals usable. This is not tenant-aware account management. Use OAuth/OIDC, role-based approval policy, secret management, TLS, and a security review before production exposure.
 
 ## Read an action receipt
 
