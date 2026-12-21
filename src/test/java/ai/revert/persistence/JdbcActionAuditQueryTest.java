@@ -131,4 +131,19 @@ class JdbcActionAuditQueryTest {
         assertTrue(records.claimExecution(id, second, java.time.Duration.ofMinutes(5)));
     }
 
+    @Test void terminalActionRecordCannotBeReopenedByPolicyWrite() {
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO action_record
+                  (id, action_definition_id, action_definition_version, actor, target, idempotency_key,
+                   risk_level, reversibility, status)
+                VALUES (?, 'test.terminal', '1', 'alice', 'resource', ?, 'LOW', 'REVERSIBLE', 'SUCCEEDED')
+                """, id, "terminal-" + id);
+
+        assertThrows(org.springframework.dao.DataAccessException.class,
+                () -> records.recordPolicy(id, ai.revert.core.model.PolicyDecision.ALLOW,
+                        "should not reopen", ai.revert.core.model.ActionStatus.POLICY_CHECKED));
+        assertEquals(ai.revert.core.model.ActionStatus.SUCCEEDED, records.status(id));
+    }
+
 }
