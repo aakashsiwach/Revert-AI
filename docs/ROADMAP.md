@@ -43,7 +43,7 @@ Exit gate: controlled demo action durably tracked and verified.
 - [x] Cross-process recovery execution locking with an expiring database lease.
 - [ ] Recovery attempt idempotency keys, lease renewal, and connector-specific retry reconciliation.
 - [x] PostgreSQL connector lifecycle integration test: registered action → durable receipt → preview → recovery → verified outcome/history.
-- [x] Mock-HTTP GitHub connector integration contract for capture → update → conflict check → restore → verify.
+- [x] Mock-HTTP GitHub connector integration contract for capture → update → conflict check → restore → verify, including newer-edit refusal.
 - [ ] Broader partial-state and provider timeout scenarios.
 
 Exit gate: safe end-to-end recovery demo passes; unsafe recovery is refused.
