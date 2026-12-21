@@ -29,6 +29,13 @@ public class RecoveryController {
         return ResponseEntity.ok(recoveryService.recover(request));
     }
 
+    @GetMapping("/{recordId}/recovery/attempts")
+    public ResponseEntity<java.util.List<ai.revert.persistence.ActionRecordStore.RecoveryAttemptView>> recoveryAttempts(
+            @PathVariable UUID recordId, Authentication authentication) {
+        var attempts = recoveryService.recoveryAttempts(recordId, authentication.getName());
+        return attempts.isEmpty() ? ResponseEntity.notFound().build() : ResponseEntity.ok(attempts);
+    }
+
     @GetMapping("/{recordId}/recovery")
     public ResponseEntity<RecoveryService.RecoveryOutcome> recoveryStatus(@PathVariable UUID recordId, Authentication authentication) {
         RecoveryService.RecoveryOutcome outcome = recoveryService.recoveryStatus(recordId, authentication.getName());
