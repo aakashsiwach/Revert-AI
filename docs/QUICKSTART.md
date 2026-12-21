@@ -25,13 +25,25 @@ export REVERT_AI_API_PASSWORD="<at-least-16-char-password>"
 export REVERT_AI_APPROVER_USERNAME="reviewer"
 export REVERT_AI_APPROVER_PASSWORD="<at-least-16-char-password>"
 export REVERT_AI_GITHUB_TOKEN="<github-token>"
-export REVERT_AI_STATE_ENCRYPTION_KEY="<base64-32-byte-key>"\nexport REVERT_AI_STATE_ENCRYPTION_KEY_ID="primary"\n# During rotation, keep old keys available for decrypting existing snapshots\n# export REVERT_AI_STATE_ENCRYPTION_KEYS="old-key-id:<old-base64-key>"
-export SPRING_DATASOURCE_URL="jdbc:postgresql://localhost:5432/revert_ai"
-export SPRING_DATASOURCE_USERNAME="revert"
-export SPRING_DATASOURCE_PASSWORD="revert"
+export REVERT_AI_STATE_ENCRYPTION_KEY="<base64-32-byte-key>"
+export REVERT_AI_STATE_ENCRYPTION_KEY_ID="primary"
+# Optional old decryption keys during rotation
+# export REVERT_AI_STATE_ENCRYPTION_KEYS="old-key-id:<old-base64-key>"
+export REVERT_AI_DB_PASSWORD="<strong-local-database-password>"
 ```
 
-### External OIDC/JWT authentication\n\nFor deployments using an identity provider, configure issuer and audience instead of HTTP Basic credentials. The issuer must publish standard OIDC discovery/JWKS metadata; tokens must contain a `roles` claim (`API`, `APPROVER`) or recognized `groups` claim. The JWT subject is the actor identity.\n\n```bash\nexport REVERT_AI_JWT_ISSUER_URI=\"https://id.example.com/issuer\"\nexport REVERT_AI_JWT_AUDIENCE=\"revert-ai-api\"\n```\n\nThe resource server validates signature, issuer, standard token time claims, and audience. Role mapping and user lifecycle remain owned by your identity provider. JWT authentication does not currently provide tenant isolation in the database model; do not use a shared multi-customer deployment until tenant IDs are enforced end-to-end.\n\nDo not commit secrets. Use a secret manager and a managed database in deployed environments. Losing the encryption key makes captured snapshots unrecoverable.
+### External OIDC/JWT authentication
+
+For deployments using an identity provider, configure issuer and audience instead of HTTP Basic credentials. The issuer must publish standard OIDC discovery/JWKS metadata; tokens must contain a `roles` claim (`API`, `APPROVER`) or recognized `groups` claim. The JWT subject is the actor identity.
+
+```bash
+export REVERT_AI_JWT_ISSUER_URI=\"https://id.example.com/issuer\"
+export REVERT_AI_JWT_AUDIENCE=\"revert-ai-api\"
+```
+
+The resource server validates signature, issuer, standard token time claims, and audience. Role mapping and user lifecycle remain owned by your identity provider. JWT authentication does not currently provide tenant isolation in the database model; do not use a shared multi-customer deployment until tenant IDs are enforced end-to-end.
+
+Do not commit secrets. Use a secret manager and a managed database in deployed environments. Losing the encryption key makes captured snapshots unrecoverable.
 
 ## Start
 
