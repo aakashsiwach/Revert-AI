@@ -22,11 +22,16 @@ public class RecoveryController {
         return ResponseEntity.ok(recoveryService.preview(request));
     }
 
+    public ResponseEntity<RecoveryService.RecoveryOutcome> recover(RecoveryRequest body, Authentication authentication) {
+        return recover(body, authentication, null);
+    }
+
     @PostMapping("/recover")
-    public ResponseEntity<RecoveryService.RecoveryOutcome> recover(@RequestBody RecoveryRequest body, Authentication authentication) {
+    public ResponseEntity<RecoveryService.RecoveryOutcome> recover(@RequestBody RecoveryRequest body, Authentication authentication,
+            @RequestHeader(value = "Idempotency-Key", required = false) String recoveryIdempotencyKey) {
         ActionRequest request = new ActionRequest(body.requestId(), body.actionDefinitionId(), authentication.getName(),
                 body.target(), body.idempotencyKey(), body.payload());
-        return ResponseEntity.ok(recoveryService.recover(request));
+        return ResponseEntity.ok(recoveryService.recover(request, recoveryIdempotencyKey));
     }
 
     @GetMapping("/{recordId}/recovery/attempts")
