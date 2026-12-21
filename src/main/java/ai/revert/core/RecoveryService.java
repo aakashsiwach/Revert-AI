@@ -79,6 +79,20 @@ public class RecoveryService {
         }
     }
 
+    /**
+     * Returns the saved recovery result only after confirming the authenticated actor
+     * owns the original action receipt. Missing and foreign records intentionally match.
+     */
+    public RecoveryOutcome recoveryStatus(UUID recordId, String actor) {
+        if (recordStore != null) {
+            if (recordStore.findForActor(recordId, actor) == null) return null;
+            ActionRecordStore.RecoveryOutcome persisted = recordStore.recoveryOutcome(recordId);
+            if (persisted == null) return null;
+            return new RecoveryOutcome(persisted.completed(), persisted.exactRestore(), persisted.message());
+        }
+        return recoveryOutcomes.get(recordId);
+    }
+
     private RecoveryOutcome save(UUID id, RecoveryOutcome outcome) {
         recoveryOutcomes.putIfAbsent(id, outcome);
         RecoveryOutcome canonical = recoveryOutcomes.get(id);
