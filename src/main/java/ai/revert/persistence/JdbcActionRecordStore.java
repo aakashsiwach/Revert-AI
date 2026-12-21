@@ -164,6 +164,21 @@ public class JdbcActionRecordStore implements ActionRecordStore {
         appendAudit(recordId, outcome.completed() ? "RECOVERY_ATTEMPT_COMPLETED" : "RECOVERY_ATTEMPT_FAILED",
                 "system", "{\"exactRestore\":" + outcome.exactRestore() + ",\"verified\":" + outcome.verified() + "}");
     }
+    @Override
+    public java.util.List<ActionRecordStore.RecoveryAttemptView> recoveryAttemptsForActor(UUID recordId, String actor) {
+        return jdbc.query("""
+                SELECT a.id, a.completed, a.exact_restore, a.verified, a.outcome_message, a.recorded_at
+                FROM action_recovery_attempt a
+                JOIN action_record r ON r.id = a.action_record_id
+                WHERE r.id = ? AND r.actor = ?
+                ORDER BY a.id ASC
+                """,
+                (rs, row) -> new ActionRecordStore.RecoveryAttemptView(rs.getLong("id"),
+                        rs.getBoolean("completed"), rs.getBoolean("exact_restore"), rs.getBoolean("verified"),
+                        rs.getString("outcome_message"), rs.getTimestamp("recorded_at").toInstant()),
+                recordId, actor);
+    }
+
     @Override @Transactional
     public void appendAudit(UUID requestId, String eventType, String actor, String detailJson) {
         jdbc.update("INSERT INTO action_audit_event (action_record_id, event_type, actor, detail) VALUES (?, ?, ?, CAST(? AS jsonb))",
