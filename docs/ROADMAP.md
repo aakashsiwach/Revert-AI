@@ -25,10 +25,10 @@ Exit gate: core model tests pass and action semantics documented.
 - [x] Before-state capture contract and safe connector examples.
 - [x] Execution adapter, durable request fingerprint idempotency, and cross-process execution lease.
 - [x] Explicit success/failure/partial/unknown outcome handling.
-- [x] Audit events and actor-scoped action receipt.
+- [x] Audit events, actor-scoped action receipt, per-action SHA-256 hash chain, and owner-scoped integrity verification endpoint.
 - [x] Duplicate-request and execution-lease persistence tests.
 - [x] Unit test that handler timeout/exception yields UNKNOWN_OUTCOME and is not blindly retried.
-- [ ] Provider-specific timeout reconciliation and partial-state integration tests.
+- [x] GitHub connector connect/response timeouts and mocked 504 mutation-error propagation test (outcome remains uncertain; no blind retry).\n- [ ] Provider-specific timeout reconciliation and broader partial-state integration tests.
 
 Exit gate: controlled demo action durably tracked and verified.
 
@@ -76,7 +76,7 @@ Exit gate: evidence guides next investment; roadmap revised from feedback.
 ## Phase 6 — Hardening and possible hosted offering
 - [x] External OIDC/JWT issuer authentication with mandatory audience validation and API/approver role mapping; local Basic starter remains available.
 - [ ] Tenant-aware identity and database isolation (actor-scoped records are not yet partitioned/enforced by tenant).
-- [ ] Secret/key management and encryption review.
+- [x] AES-GCM snapshot key IDs, old-key decryption key ring, and action-ID associated data; key rotation path tested.\n- [ ] External secret-manager integration, operational key rotation procedure, and encryption review.
 - [ ] Retention, deletion, and export controls.
 - [ ] Approval UI, policy administration, and audit export.
 - [ ] Connector expansion based on user demand.
