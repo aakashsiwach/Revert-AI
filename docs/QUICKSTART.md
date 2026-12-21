@@ -100,3 +100,14 @@ curl -u "$REVERT_AI_API_USERNAME:$REVERT_AI_API_PASSWORD" \
 ```
 
 The receipt includes action ID, target, lifecycle status, risk/reversibility classification, creation time, and outcome message. It intentionally excludes the raw action payload, credentials, and captured before-state.
+
+## Read an action audit timeline
+
+Retrieve the metadata-only lifecycle timeline for an action record owned by the authenticated user. Missing and foreign records both return 404.
+
+```bash
+curl -u "$REVERT_AI_API_USERNAME:$REVERT_AI_API_PASSWORD" \
+  http://localhost:8080/api/v1/actions/<recordId>/audit
+```
+
+The response lists event ID, event type, actor, and timestamp in append order. Event detail JSON is intentionally excluded so the endpoint cannot expose policy details, snapshot references, or arbitrary event metadata.
