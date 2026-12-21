@@ -11,7 +11,7 @@ RUN --mount=type=cache,target=/root/.m2 \
       }; \
     done
 
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:25-jre
 WORKDIR /app
 RUN groupadd --system --gid 10001 revertai && useradd --system --uid 10001 --gid revertai --home-dir /app --no-create-home revertai
 COPY --from=build --chown=revertai:revertai /workspace/target/revert-ai-0.1.0-SNAPSHOT.jar app.jar
