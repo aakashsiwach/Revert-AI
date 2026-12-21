@@ -46,7 +46,7 @@ class ActionExecutionApprovalTest {
     @Test void rejectedApprovalIsPersistedAsTerminalActionFailure() {
         UUID actionId = UUID.randomUUID();
         ApprovalService approvals = mock(ApprovalService.class);
-        when(approvals.latestStatus(actionId)).thenReturn(null, ApprovalStatus.REJECTED);
+        when(approvals.latestStatus(actionId)).thenReturn(null, null, ApprovalStatus.REJECTED);
         when(approvals.create(eq(actionId), eq("agent"), any()))
                 .thenReturn(new ApprovalService.ApprovalRequest(UUID.randomUUID(), actionId, "agent",
                         ApprovalStatus.PENDING, null, null, Instant.now().plusSeconds(3600)));
