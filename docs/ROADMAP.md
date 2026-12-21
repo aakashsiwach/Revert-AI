@@ -49,7 +49,7 @@ Exit gate: safe end-to-end recovery demo passes; unsafe recovery is refused.
 - [x] Document connector permissions and semantics.
 - [x] Spring Boot starter configuration and extension points.
 - [x] REST API and two connector examples (standalone example application remains planned).
-- [ ] Docker Compose and quickstart.
+- [x] Docker Compose and Quickstart documentation (validated against the current starter setup).
 - [ ] CI build, tests, formatting, and dependency/security checks.
 
 Exit gate: new developer can run example from clean checkout.
