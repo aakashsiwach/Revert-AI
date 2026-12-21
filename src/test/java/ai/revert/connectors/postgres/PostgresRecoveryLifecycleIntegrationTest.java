@@ -61,7 +61,7 @@ class PostgresRecoveryLifecycleIntegrationTest {
 
         assertEquals("SUCCEEDED", executed.status().name());
         assertTrue(preview.eligible());
-        assertEquals("ci-key", jdbc.queryForObject("SELECT encryption_key_id FROM action_before_state WHERE action_record_id=?", String.class, requestId));
+
         assertTrue(recovered.completed());
         assertTrue(recovered.exactRestore());
         assertTrue(recovered.verified());
@@ -71,4 +71,21 @@ class PostgresRecoveryLifecycleIntegrationTest {
         assertTrue(attempts.get(0).verified());
         assertEquals("original", current);
     }
+    @Test
+    void encryptedSnapshotPersistsKeyIdAndCanBeReadBack() {
+        UUID recordId = UUID.randomUUID();
+        ActionRequest request = new ActionRequest(recordId, PostgresDemoRecordHandler.ACTION_ID, "snapshot-test-user",
+                "demo-item:snapshot", "snapshot-key-" + recordId,
+                Map.of("itemId", UUID.randomUUID().toString(), "value", "next"));
+        records.create(request, registry.definition(request.actionDefinitionId()));
+        beforeStates.save(recordId, Map.of("before", "captured-value"));
+
+        JsonNode restored = (JsonNode) beforeStates.load(recordId.toString());
+        String keyId = jdbc.queryForObject(
+                "SELECT encryption_key_id FROM action_before_state WHERE action_record_id=?", String.class, recordId);
+
+        assertEquals("captured-value", restored.get("before").asText());
+        assertEquals("ci-key", keyId);
+    }
+
 }
