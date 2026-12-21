@@ -80,7 +80,7 @@ class PostgresRecoveryLifecycleIntegrationTest {
         assertEquals("original", current);
         var auditCheck = auditIntegrity.verify(requestId);
         assertTrue(auditCheck.verified(), auditCheck.message());
-        jdbc.update("UPDATE action_audit_event SET detail=?::jsonb WHERE id=(SELECT MIN(id) FROM action_audit_event WHERE action_record_id=? AND event_hash IS NOT NULL)", "{"tampered":true}", requestId);
+        jdbc.update("UPDATE action_audit_event SET detail=?::jsonb WHERE id=(SELECT MIN(id) FROM action_audit_event WHERE action_record_id=? AND event_hash IS NOT NULL)", "{\"tampered\":true}", requestId);
         assertFalse(auditIntegrity.verify(requestId).verified());
     }
     @Test
