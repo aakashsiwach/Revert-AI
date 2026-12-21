@@ -33,7 +33,7 @@ class RecoveryStatusTest {
         when(records.recoveryOutcome(recordId)).thenReturn(
                 new ActionRecordStore.RecoveryOutcome(true, true, "restored", Instant.now()));
         RecoveryService service = new RecoveryService(new ActionRegistry(),
-                new ActionExecutionService(new ActionRegistry(), request -> null), records, null);
+                new ActionExecutionService(new ActionRegistry(), new ConservativePolicyEngine()), records, null);
 
         RecoveryService.RecoveryOutcome status = service.recoveryStatus(recordId, "owner");
 
