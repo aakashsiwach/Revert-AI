@@ -1,6 +1,13 @@
 # Security and Safety Principles
 
-Current implementation: the action API uses configured HTTP Basic authentication for a single in-memory requester account; an optional second in-memory `ROLE_APPROVER` account can be configured. Action routes require `ROLE_API`; approval decision routes require `ROLE_APPROVER`. The requester and approver must be distinct, and identities come from the authenticated principal. This is not a tenant-aware user directory or production identity provider. Before-state JSON is encrypted with AES-GCM using a 32-byte key supplied as base64 in `REVERT_AI_STATE_ENCRYPTION_KEY`. Action/audit/approval/recovery-attempt records are persisted in PostgreSQL. API error handling maps validation/idempotency/state conflicts to 400/409 and connector/persistence faults to 502/503 with explicit warnings that external effects may be uncertain; clients should reconcile provider state before retrying. Recovery is serialized across instances with a 30-minute lease; a lease can expire during a very long external handler, so recovery must always use provider-side conflict/version checks and post-action verification. Production hardening and threat-model review are still required.
+Authentication supports two deployment modes:
+
+- **Local/starter mode:** configured HTTP Basic credentials backed by an in-memory user store. Configure `REVERT_AI_API_USERNAME` and `REVERT_AI_API_PASSWORD` (16+ characters). Optionally configure a separate `REVERT_AI_APPROVER_USERNAME` and `REVERT_AI_APPROVER_PASSWORD` (16+ characters); requester and approver identities must differ. Passwords are BCrypt encoded (strength 12).
+- **OIDC/JWT mode:** set `REVERT_AI_JWT_ISSUER_URI` to a trusted issuer's discovery/issuer URI. Spring validates token signature and issuer; normal JWT expiry and audience validation must be configured with your identity provider/resource-server policy. JWT must carry a `roles` array containing `API` and/or `APPROVER`, or a `groups` array containing `revert-ai-api` and/or `revert-ai-approver`. JWT subject becomes the actor identity. Do not also send Basic credentials in this mode.
+
+Action routes require `ROLE_API`; approval decision routes require `ROLE_APPROVER`. Identity is derived from the authenticated principal, never from a request-supplied actor. JWT issuer integration enables external identity lifecycle and role assignment, but **does not itself implement tenant isolation**: the current database record model is actor-scoped, not tenant-scoped. Do not expose a shared deployment to multiple customer tenants until tenant IDs are modeled and enforced in every read/write, connector credential, audit, approval, and recovery query.
+
+Before-state JSON is encrypted with AES-GCM using a 32-byte key supplied as base64 in `REVERT_AI_STATE_ENCRYPTION_KEY`. Action/audit/approval/recovery-attempt records are persisted in PostgreSQL. API error handling maps validation/idempotency/state conflicts to 400/409 and connector/persistence faults to 502/503 with explicit warnings that external effects may be uncertain; clients should reconcile provider state before retrying. Recovery is serialized across instances with a 30-minute lease; a lease can expire during a very long external handler, so recovery must always use provider-side conflict/version checks and post-action verification. Production hardening and threat-model review are still required.
 
 ## Rules
 - Least privilege for every connector.
@@ -18,12 +25,4 @@ Current implementation: the action API uses configured HTTP Basic authentication
 - Bind approval to action details, target, identity, and expiry.
 - Prevent replay/duplicates with durable idempotency keys and recovery leases; recovery attempt-specific idempotency keys and lease renewal remain open hardening.
 - Check resource version/state before restoration; refuse unsafe overwrites.
-- Receipts must not expose tokens, secrets, or private payloads.
-
-## Threats to consider
-Prompt injection bypass; malicious/compromised agent; over-scoped or leaked connector credentials; sensitive snapshot exposure; duplicate action after timeout; recovery overwriting newer changes; approval reused for changed action; inaccurate connector success report; unsafe or incompatible recovery handler.
-
-## Required before production
-Threat model and security review; multi-tenant authentication/authorization model; secret storage and rotation; snapshot encryption/access/retention/deletion; audit tamper-resistance; dependency/container scanning; connector permission matrix and sandbox tests; incident and recovery procedure.
-
-This document is not a compliance certification or security guarantee.
+- Production deployment requires OIDC/JWT mode, secret manager/key rotation, TLS, tenant isolation if multi-customer, backup/restore validation, alerting, retention policy, and an independent security review.
