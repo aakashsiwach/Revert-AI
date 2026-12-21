@@ -80,7 +80,7 @@ class PostgresRecoveryLifecycleIntegrationTest {
         assertEquals("original", current);
         var auditCheck = auditIntegrity.verify(requestId);
         assertTrue(auditCheck.verified(), auditCheck.message());
-        jdbc.update("UPDATE action_audit_event SET detail=?::jsonb WHERE id=(SELECT MIN(id) FROM action_audit_event WHERE action_record_id=? AND event_hash IS NOT NULL)", "{\"tampered\":true}", requestId);
+        jdbc.update("UPDATE action_audit_event SET detail=?::jsonb WHERE id=(SELECT MIN(id) FROM action_audit_event WHERE action_record_id=? AND event_hash IS NOT NULL)", "{"tampered":true}", requestId);
         assertFalse(auditIntegrity.verify(requestId).verified());
     }
     @Test
@@ -112,7 +112,8 @@ class PostgresRecoveryLifecycleIntegrationTest {
                     encryption_key_id=(SELECT encryption_key_id FROM action_before_state WHERE action_record_id=?)
                 WHERE action_record_id=?
                 """, recordId, recordId, recordId, otherRecordId);
-        RuntimeException swappedSnapshotFailure = assertThrows(RuntimeException.class, () -> beforeStates.load(otherRecordId.toString()));\n        assertTrue(swappedSnapshotFailure.getMessage().contains(\"Before-state decryption failed\"));
+        RuntimeException swappedSnapshotFailure = assertThrows(RuntimeException.class, () -> beforeStates.load(otherRecordId.toString()));
+        assertTrue(swappedSnapshotFailure.getMessage().contains("Before-state decryption failed"));
     }
 
     @Test
