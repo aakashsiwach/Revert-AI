@@ -60,7 +60,7 @@ class PostgresRecoveryLifecycleIntegrationTest {
         String current = jdbc.queryForObject("SELECT value FROM revert_ai_demo_item WHERE id=?", String.class, itemId);
 
         assertEquals("SUCCEEDED", executed.status().name());
-        assertTrue(preview.eligible());
+        assertTrue(preview.eligible());\n        assertEquals(\"ci-key\", jdbc.queryForObject(\"SELECT encryption_key_id FROM action_before_state WHERE action_record_id=?\", String.class, requestId));
         assertTrue(recovered.completed());
         assertTrue(recovered.exactRestore());
         assertTrue(recovered.verified());
