@@ -25,3 +25,9 @@ Record decisions affecting product scope, contracts, architecture, security, or 
 - Proposal: Start with one GitHub mutation and one PostgreSQL demo mutation.
 - Rationale: Prove complete lifecycle before many shallow integrations.
 - Open question: Which exact GitHub operation and database mutation should anchor the first slice?
+ 
+## D-0005 — Recovery idempotency is scoped to action receipt
+- Status: Accepted
+- Decision: Accept an optional recovery `Idempotency-Key` header and persist its outcome per action receipt. Reusing a key returns the stored attempt outcome without invoking the connector again; an intentional retry after failure must use a new key and pass fresh safety/conflict checks.
+- Rationale: A lost HTTP response must not cause the same recovery handler to mutate a provider twice, while a new key clearly signals an operator-approved retry.
+- Consequence: Recovery outcomes, attempt history, and key outcome are written atomically in PostgreSQL. Keys are owner-scoped via the action receipt and limited to 1-128 safe characters.
