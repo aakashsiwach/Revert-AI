@@ -127,6 +127,18 @@ public class JdbcActionRecordStore implements ActionRecordStore {
                         rs.getBoolean("verified"), rs.getString("outcome_message"), rs.getTimestamp("recorded_at").toInstant()), recordId);
         return rows.isEmpty() ? null : rows.get(0);
     }
+    @Override
+    public ActionRecordStore.RecoveryOutcome recoveryOutcomeForKey(UUID recordId, String idempotencyKey) {
+        var rows = jdbc.query("""
+                SELECT completed, exact_restore, verified, outcome_message, recorded_at
+                FROM action_recovery_idempotency WHERE action_record_id=? AND idempotency_key=?
+                """,
+                (rs, row) -> new ActionRecordStore.RecoveryOutcome(rs.getBoolean("completed"), rs.getBoolean("exact_restore"),
+                        rs.getBoolean("verified"), rs.getString("outcome_message"), rs.getTimestamp("recorded_at").toInstant()),
+                recordId, idempotencyKey);
+        return rows.isEmpty() ? null : rows.get(0);
+    }
+
     @Override @Transactional
     public void recordRecoveryOutcome(UUID recordId, ActionRecordStore.RecoveryOutcome outcome) {
         upsertRecoveryOutcome(recordId, outcome);
@@ -136,6 +148,18 @@ public class JdbcActionRecordStore implements ActionRecordStore {
     public void recordRecoveryResult(UUID recordId, ActionRecordStore.RecoveryOutcome outcome) {
         upsertRecoveryOutcome(recordId, outcome);
         insertRecoveryAttempt(recordId, outcome);
+    }
+
+    @Override @Transactional
+    public void recordRecoveryResult(UUID recordId, ActionRecordStore.RecoveryOutcome outcome, String idempotencyKey) {
+        upsertRecoveryOutcome(recordId, outcome);
+        insertRecoveryAttempt(recordId, outcome);
+        jdbc.update("""
+                INSERT INTO action_recovery_idempotency
+                    (action_record_id, idempotency_key, completed, exact_restore, verified, outcome_message)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT (action_record_id, idempotency_key) DO NOTHING
+                """, recordId, idempotencyKey, outcome.completed(), outcome.exactRestore(), outcome.verified(), outcome.message());
     }
 
     private void upsertRecoveryOutcome(UUID recordId, ActionRecordStore.RecoveryOutcome outcome) {
