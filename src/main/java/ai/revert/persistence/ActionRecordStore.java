@@ -22,6 +22,8 @@ public interface ActionRecordStore {
     RecoveryOutcome recoveryOutcome(UUID recordId);
     void recordRecoveryOutcome(UUID recordId, RecoveryOutcome outcome);
     void recordRecoveryAttempt(UUID recordId, RecoveryOutcome outcome);
+    java.util.List<RecoveryAttemptView> recoveryAttemptsForActor(UUID recordId, String actor);
+    record RecoveryAttemptView(long id, boolean completed, boolean exactRestore, boolean verified, String message, Instant recordedAt) {}
     record RecoveryOutcome(boolean completed, boolean exactRestore, boolean verified, String message, Instant recordedAt) {
         public RecoveryOutcome(boolean completed, boolean exactRestore, String message, Instant recordedAt) {
             this(completed, exactRestore, false, message, recordedAt);
