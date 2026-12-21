@@ -5,6 +5,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.client.RestClientException;
+import org.springframework.dao.DataAccessException;
 
 /** Maps expected client errors to safe HTTP responses without exposing stack traces. */
 @RestControllerAdvice
@@ -23,6 +24,12 @@ public class ApiExceptionHandler {
     public ResponseEntity<ApiError> connectorFailure(RestClientException exception) {
         return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(new ApiError("CONNECTOR_FAILURE",
                 "Connector request failed; external state may be uncertain. Inspect target state before retry."));
+    }
+
+    @ExceptionHandler(DataAccessException.class)
+    public ResponseEntity<ApiError> persistenceFailure(DataAccessException exception) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(new ApiError("PERSISTENCE_FAILURE",
+                "Persistence failed; an external action may already have occurred. Reconcile target state before retry."));
     }
 
     private String safeMessage(RuntimeException exception) {
