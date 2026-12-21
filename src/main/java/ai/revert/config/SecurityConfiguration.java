@@ -16,7 +16,12 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.security.oauth2.jwt.JwtDecoders;\nimport org.springframework.security.oauth2.jwt.JwtValidators;\nimport org.springframework.security.oauth2.jwt.NimbusJwtDecoder;\nimport org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;\nimport org.springframework.security.oauth2.core.OAuth2TokenValidator;\nimport org.springframework.security.oauth2.core.validator.JwtClaimValidator;
+import org.springframework.security.oauth2.jwt.JwtDecoders;
+import org.springframework.security.oauth2.jwt.JwtValidators;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.core.validator.JwtClaimValidator;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
@@ -87,9 +92,17 @@ public class SecurityConfiguration {
                         .anyRequest().authenticated());
         String issuer = environment.getProperty("REVERT_AI_JWT_ISSUER_URI");
         if (issuer != null && !issuer.isBlank()) {
-            rules.oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> jwt
-                    .decoder(org.springframework.security.oauth2.jwt.JwtDecoders.fromIssuerLocation(issuer))
-                    .jwtAuthenticationConverter(jwtAuthenticationConverter())));
+            String audience = environment.getProperty("REVERT_AI_JWT_AUDIENCE");
+            if (audience == null || audience.isBlank()) {
+                throw new IllegalStateException("REVERT_AI_JWT_AUDIENCE is required when JWT issuer authentication is enabled");
+            }
+            NimbusJwtDecoder decoder = (NimbusJwtDecoder) JwtDecoders.fromIssuerLocation(issuer);
+            OAuth2TokenValidator<Jwt> issuerAndTime = JwtValidators.createDefaultWithIssuer(issuer);
+            OAuth2TokenValidator<Jwt> audienceValidator = new JwtClaimValidator<List<String>>("aud",
+                    audiences -> audiences != null && audiences.contains(audience));
+            decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(issuerAndTime, audienceValidator));
+            rules.oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt ->
+                    jwt.decoder(decoder).jwtAuthenticationConverter(jwtAuthenticationConverter())));
         } else {
             rules.httpBasic(Customizer.withDefaults());
         }
