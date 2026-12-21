@@ -14,7 +14,7 @@ Exit gate: MVP boundary and first demo workflow agreed; unknowns documented.
 ## Phase 1 — Domain model and lifecycle
 - [x] Java scaffold and module boundaries.
 - [x] Typed action contract and reversibility model.
-- [x] Lifecycle status model and persistence interfaces (formal transition guards remain incomplete).
+- [x] Lifecycle status model, persistence interfaces, and enforced transition guards that prevent terminal records from reopening.
 - [x] Allow/deny/approval policy result.
 - [x] Core contract and execution unit tests.
 
