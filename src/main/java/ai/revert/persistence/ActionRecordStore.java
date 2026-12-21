@@ -20,9 +20,11 @@ public interface ActionRecordStore {
     void recordBeforeStateReference(UUID requestId, String reference);
     void recordOutcome(UUID requestId, ExecutionOutcome outcome);
     ExecutionOutcome outcome(UUID requestId);
-    RecoveryOutcome recoveryOutcome(UUID recordId);\n    RecoveryOutcome recoveryOutcomeForKey(UUID recordId, String idempotencyKey);
+    RecoveryOutcome recoveryOutcome(UUID recordId);
+    RecoveryOutcome recoveryOutcomeForKey(UUID recordId, String idempotencyKey);
     void recordRecoveryOutcome(UUID recordId, RecoveryOutcome outcome);
-    void recordRecoveryResult(UUID recordId, RecoveryOutcome outcome);\n    void recordRecoveryResult(UUID recordId, RecoveryOutcome outcome, String idempotencyKey);
+    void recordRecoveryResult(UUID recordId, RecoveryOutcome outcome);
+    void recordRecoveryResult(UUID recordId, RecoveryOutcome outcome, String idempotencyKey);
     void recordRecoveryAttempt(UUID recordId, RecoveryOutcome outcome);
     boolean claimRecovery(UUID recordId, UUID lockToken, java.time.Duration lease);
     boolean claimExecution(UUID recordId, UUID lockToken, java.time.Duration lease);
