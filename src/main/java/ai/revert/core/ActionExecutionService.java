@@ -25,6 +25,7 @@ public class ActionExecutionService {
     private final Map<UUID, ExecutionOutcome> outcomes = new ConcurrentHashMap<>();
     private final Map<String, ExecutionOutcome> idempotencyResults = new ConcurrentHashMap<>();
     private final Map<String, String> idempotencyFingerprints = new ConcurrentHashMap<>();
+    private final Map<UUID, String> requestFingerprints = new ConcurrentHashMap<>();
 
     public ActionExecutionService(ActionRegistry registry, PolicyEngine policy) {
         this(registry, policy, null, null, null);
@@ -52,6 +53,9 @@ public class ActionExecutionService {
         if (definition == null) throw new IllegalArgumentException("Unregistered action: " + request.actionDefinitionId());
         String scope = definition.id() + ":" + request.idempotencyKey();
         String requestFingerprint = localFingerprint(request);
+        String knownRequestFingerprint = requestFingerprints.get(request.requestId());
+        if (knownRequestFingerprint != null && !knownRequestFingerprint.equals(requestFingerprint))
+            throw new IllegalStateException("Request ID reused with a different action payload");
         String knownFingerprint = idempotencyFingerprints.get(scope);
         if (knownFingerprint != null && !knownFingerprint.equals(requestFingerprint))
             throw new IllegalStateException("Idempotency key reused with a different request payload");
@@ -65,6 +69,8 @@ public class ActionExecutionService {
                 recordId = recordStore.create(request, definition).id();
                 recordIds.put(request.requestId(), recordId);
                 idempotencyFingerprints.putIfAbsent(scope, requestFingerprint);
+            requestFingerprints.putIfAbsent(request.requestId(), requestFingerprint);
+                requestFingerprints.putIfAbsent(request.requestId(), requestFingerprint);
             }
             ApprovalStatus approval = approvalService == null ? null : approvalService.latestStatus(recordId);
             if (approval == ApprovalStatus.APPROVED) approvedResume = true;
@@ -110,6 +116,7 @@ public class ActionExecutionService {
         }
         recordIds.put(request.requestId(), recordId);
         idempotencyFingerprints.putIfAbsent(scope, requestFingerprint);
+        requestFingerprints.putIfAbsent(request.requestId(), requestFingerprint);
         UUID executionToken = UUID.randomUUID();
         boolean executionLease = false;
         if (recordStore != null) {
