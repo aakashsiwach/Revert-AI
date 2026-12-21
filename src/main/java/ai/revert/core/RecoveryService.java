@@ -107,6 +107,12 @@ public class RecoveryService {
         return recoveryOutcomes.get(recordId);
     }
 
+    /** Returns append-only attempt history only after durable owner validation. */
+    public java.util.List<ActionRecordStore.RecoveryAttemptView> recoveryAttempts(UUID recordId, String actor) {
+        if (recordStore == null || recordStore.findForActor(recordId, actor) == null) return java.util.List.of();
+        return recordStore.recoveryAttemptsForActor(recordId, actor);
+    }
+
     private Object snapshot(UUID requestId, UUID recordId) {
         Object value = executions.capturedState(requestId);
         return value == null && beforeStateStore != null ? beforeStateStore.load(recordId.toString()) : value;
