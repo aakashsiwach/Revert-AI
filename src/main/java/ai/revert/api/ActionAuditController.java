@@ -1,6 +1,8 @@
 package ai.revert.api;
 
-import ai.revert.persistence.ActionRecordStore;\nimport ai.revert.persistence.AuditIntegrityService;\nimport org.springframework.beans.factory.annotation.Autowired;
+import ai.revert.persistence.ActionRecordStore;
+import ai.revert.persistence.AuditIntegrityService;
+import org.springframework.beans.factory.annotation.Autowired;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -12,7 +14,8 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/v1/actions")
 public class ActionAuditController {
-    private final ActionRecordStore records;\n    private AuditIntegrityService integrityService;
+    private final ActionRecordStore records;
+    private AuditIntegrityService integrityService;
 
     public ActionAuditController(ActionRecordStore records) {
         this.records = records;
@@ -28,5 +31,11 @@ public class ActionAuditController {
                 .toList());
     }
 
-    @GetMapping(\"/{recordId}/audit/integrity\")\n    public ResponseEntity<AuditIntegrityService.Verification> verifyIntegrity(@PathVariable UUID recordId, Authentication authentication) {\n        if (records.findForActor(recordId, authentication.getName()) == null) return ResponseEntity.notFound().build();\n        return ResponseEntity.ok(integrityService.verify(recordId));\n    }\n\n    public record AuditEvent(long id, String eventType, String actor, Instant occurredAt) {}
+    @GetMapping(\"/{recordId}/audit/integrity\")
+    public ResponseEntity<AuditIntegrityService.Verification> verifyIntegrity(@PathVariable UUID recordId, Authentication authentication) {
+        if (records.findForActor(recordId, authentication.getName()) == null) return ResponseEntity.notFound().build();
+        return ResponseEntity.ok(integrityService.verify(recordId));
+    }
+
+    public record AuditEvent(long id, String eventType, String actor, Instant occurredAt) {}
 }
