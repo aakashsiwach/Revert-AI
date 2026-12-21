@@ -151,7 +151,6 @@ public class RecoveryService {
     }
 
     private RecoveryOutcome save(UUID id, RecoveryOutcome outcome, String idempotencyKey) {
-        recoveryOutcomes.put(id, outcome);
         if (recordStore != null) {
             UUID recordId = executions.recordId(id);
             ActionRecordStore.RecoveryOutcome persisted = new ActionRecordStore.RecoveryOutcome(
@@ -159,6 +158,7 @@ public class RecoveryService {
             if (idempotencyKey == null) recordStore.recordRecoveryResult(recordId, persisted);
             else recordStore.recordRecoveryResult(recordId, persisted, idempotencyKey);
         }
+        recoveryOutcomes.put(id, outcome);
         return outcome;
     }
 
