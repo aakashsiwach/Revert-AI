@@ -51,4 +51,23 @@ class GitHubIssueLabelsHandlerTest {
         assertTrue(verification.verified());
         server.verify();
     }
+    @Test
+    void conflictCheckBlocksNewerExternalLabelEdits() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(requestTo("https://api.github.com/repos/acme/demo/issues/123"))
+                .andExpect(method(org.springframework.http.HttpMethod.GET))
+                .andRespond(withSuccess("{\"labels\":[{\"name\":\"new\"},{\"name\":\"human-added\"}]}", MediaType.APPLICATION_JSON));
+        var request = new ActionRequest(UUID.randomUUID(), GitHubIssueLabelsHandler.ACTION_ID, "tester",
+                "acme/demo#123", "github-labels-conflict", Map.of("owner", "acme", "repo", "demo",
+                "issueNumber", 123, "labels", List.of("new")));
+        var handler = new GitHubIssueLabelsHandler("test-token", builder);
+
+        var conflict = handler.verifyNoConflict(request, Map.of("labels", List.of("old")));
+
+        assertFalse(conflict.safeToRecover());
+        assertTrue(conflict.message().contains("newer edits"));
+        server.verify();
+    }
+
 }
