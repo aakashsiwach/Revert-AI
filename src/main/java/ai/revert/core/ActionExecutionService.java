@@ -69,7 +69,6 @@ public class ActionExecutionService {
                 recordId = recordStore.create(request, definition).id();
                 recordIds.put(request.requestId(), recordId);
                 idempotencyFingerprints.putIfAbsent(scope, requestFingerprint);
-            requestFingerprints.putIfAbsent(request.requestId(), requestFingerprint);
                 requestFingerprints.putIfAbsent(request.requestId(), requestFingerprint);
             }
             ApprovalStatus approval = approvalService == null ? null : approvalService.latestStatus(recordId);
@@ -89,6 +88,7 @@ public class ActionExecutionService {
             recordId = creation.id();
             recordIds.put(request.requestId(), recordId);
             idempotencyFingerprints.putIfAbsent(scope, requestFingerprint);
+            requestFingerprints.putIfAbsent(request.requestId(), requestFingerprint);
             existingRecord = !creation.created();
             if (existingRecord) {
                 ExecutionOutcome persisted = recordStore.outcome(recordId);
