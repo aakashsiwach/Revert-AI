@@ -38,7 +38,7 @@ public class JdbcActionRecordStore implements ActionRecordStore {
                 "SELECT id, request_fingerprint FROM action_record WHERE action_definition_id=? AND idempotency_key=?",
                 (rs, row) -> new StoredFingerprint(rs.getObject("id", UUID.class), rs.getString("request_fingerprint")),
                 definition.id(), request.idempotencyKey());
-        if (!fingerprint.equals(canonical.fingerprint())) throw new IllegalStateException("Idempotency key reused with a different request payload");
+        if (!fingerprint.equals(canonical.fingerprint())) throw new IdempotencyConflictException("Idempotency key reused with a different request payload");
         if (inserted == 1) appendAudit(canonical.id(), "ACTION_CREATED", request.actor(), "{}");
         return new ActionRecordStore.RecordCreation(canonical.id(), inserted == 1);
     }
