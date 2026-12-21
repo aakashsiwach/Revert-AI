@@ -6,7 +6,7 @@ import ai.revert.persistence.ActionRecordStore;
 import ai.revert.persistence.BeforeStateStore;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentHashMap;\nimport java.util.concurrent.Executors;\nimport java.util.concurrent.ScheduledExecutorService;\nimport java.util.concurrent.ScheduledFuture;\nimport java.util.concurrent.TimeUnit;\nimport java.util.concurrent.atomic.AtomicBoolean;
 
 /** Calls only trusted, registered recovery code; does not generate compensation code from model output. */
 public class RecoveryService {
@@ -15,6 +15,11 @@ public class RecoveryService {
     private final ActionRecordStore recordStore;
     private final BeforeStateStore beforeStateStore;
     private final Map<UUID, RecoveryOutcome> recoveryOutcomes = new ConcurrentHashMap<>();
+    private final ScheduledExecutorService leaseRenewalExecutor = Executors.newSingleThreadScheduledExecutor(task -> {
+        Thread thread = new Thread(task, "revert-ai-recovery-lease-renewal");
+        thread.setDaemon(true);
+        return thread;
+    });
 
     public RecoveryService(ActionRegistry registry, ActionExecutionService executions) { this(registry, executions, null, null); }
     public RecoveryService(ActionRegistry registry, ActionExecutionService executions, ActionRecordStore recordStore) { this(registry, executions, recordStore, null); }
@@ -93,9 +98,18 @@ public class RecoveryService {
         }
         UUID lockToken = UUID.randomUUID();
         boolean leaseClaimed = false;
+        AtomicBoolean leaseLost = new AtomicBoolean(false);
+        ScheduledFuture<?> leaseRenewal = null;
         if (recordStore != null) {
             leaseClaimed = recordStore.claimRecovery(recordId, lockToken, java.time.Duration.ofMinutes(30));
             if (!leaseClaimed) return denied("Another recovery attempt is in progress for this action");
+            leaseRenewal = leaseRenewalExecutor.scheduleAtFixedRate(() -> {
+                try {
+                    if (!recordStore.renewRecovery(recordId, lockToken, java.time.Duration.ofMinutes(30))) leaseLost.set(true);
+                } catch (RuntimeException exception) {
+                    leaseLost.set(true);
+                }
+            }, 60, 60, TimeUnit.SECONDS);
         }
         try {
             // Failed attempts may be retried only after fresh checks and a cross-process lease.
@@ -105,8 +119,12 @@ public class RecoveryService {
             Object snapshot = snapshot(request.requestId(), recordId);
             try {
                 RecoveryHandler.RecoveryResult result = handler.recover(request, snapshot);
+                if (leaseLost.get()) return save(request.requestId(), new RecoveryOutcome(false, false, false,
+                        "Recovery lease was lost during handler execution; reconcile provider state before retry"), idempotencyKey);
                 if (!result.completed()) return save(request.requestId(), new RecoveryOutcome(false, result.exactRestore(), false, result.message()), idempotencyKey);
                 RecoveryHandler.Verification verification = handler.verifyRecoveredState(request, snapshot, result);
+                if (leaseLost.get()) return save(request.requestId(), new RecoveryOutcome(false, false, false,
+                        "Recovery lease was lost during verification; reconcile provider state before retry"), idempotencyKey);
                 String message = result.message() + (verification.verified()
                         ? " Post-recovery verification passed: " + verification.message()
                         : " Recovery handler completed, but post-recovery state is not verified: " + verification.message());
@@ -116,6 +134,7 @@ public class RecoveryService {
                         "Recovery handler threw; inspect target state before retry. " + exception.getClass().getSimpleName()), idempotencyKey);
             }
         } finally {
+            if (leaseRenewal != null) leaseRenewal.cancel(false);
             if (leaseClaimed) recordStore.releaseRecovery(recordId, lockToken);
         }
     }
