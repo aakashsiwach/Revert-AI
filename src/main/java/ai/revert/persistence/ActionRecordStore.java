@@ -24,6 +24,8 @@ public interface ActionRecordStore {
     void recordRecoveryOutcome(UUID recordId, RecoveryOutcome outcome);
     void recordRecoveryAttempt(UUID recordId, RecoveryOutcome outcome);
     boolean claimRecovery(UUID recordId, UUID lockToken, java.time.Duration lease);
+    boolean claimExecution(UUID recordId, UUID lockToken, java.time.Duration lease);
+    void releaseExecution(UUID recordId, UUID lockToken);
     void releaseRecovery(UUID recordId, UUID lockToken);
     java.util.List<RecoveryAttemptView> recoveryAttemptsForActor(UUID recordId, String actor);
     record RecoveryAttemptView(long id, boolean completed, boolean exactRestore, boolean verified, String message, Instant recordedAt) {}
