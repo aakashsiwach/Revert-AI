@@ -26,4 +26,11 @@ class ApiExceptionHandlerTest {
         assertFalse(response.getBody().message().contains("private provider detail"));
     }
 
+    @Test void persistenceFailureWarnsActionMayHaveOccurredBeforeCommit() {
+        var response = handler.persistenceFailure(new org.springframework.dao.DataAccessResourceFailureException("database offline"));
+        assertEquals(503, response.getStatusCode().value());
+        assertEquals("PERSISTENCE_FAILURE", response.getBody().code());
+        assertTrue(response.getBody().message().contains("may already have occurred"));
+    }
+
 }
