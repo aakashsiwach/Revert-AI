@@ -99,4 +99,23 @@ class ActionExecutionServiceTest {
         assertEquals(1, calls.get(), "unknown external outcome must not be blindly retried");
     }
 
+    @Test void inMemoryIdempotencyRejectsChangedPayloadInsteadOfReturningOldResult() {
+        ActionRegistry registry = new ActionRegistry();
+        var definition = new ActionDefinition("demo.fingerprint", "1", "fingerprint action", RiskLevel.LOW,
+                Reversibility.REVERSIBLE, false, false);
+        registry.register(definition, new ActionHandler() {
+            public String actionDefinitionId() { return "demo.fingerprint"; }
+            public Object captureBeforeState(ActionRequest request) { return null; }
+            public ExecutionOutcome execute(ActionRequest request) {
+                return new ExecutionOutcome(ActionStatus.SUCCEEDED, "ok", Map.of(), null);
+            }
+        }, null);
+        var service = new ActionExecutionService(registry, new ConservativePolicyEngine());
+        var original = new ActionRequest(UUID.randomUUID(), definition.id(), "actor", "target", "same-key", Map.of("value", "one"));
+        var altered = new ActionRequest(UUID.randomUUID(), definition.id(), "actor", "target", "same-key", Map.of("value", "two"));
+
+        assertEquals(ActionStatus.SUCCEEDED, service.execute(original).status());
+        assertThrows(IllegalStateException.class, () -> service.execute(altered));
+    }
+
 }
