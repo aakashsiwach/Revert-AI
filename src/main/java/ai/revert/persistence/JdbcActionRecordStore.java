@@ -114,6 +114,33 @@ public class JdbcActionRecordStore implements ActionRecordStore {
         return rows.stream().filter(java.util.Objects::nonNull).findFirst().orElse(null);
     }
 
+    @Override
+    public ActionRecordStore.RecoveryOutcome recoveryOutcome(UUID recordId) {
+        var rows = jdbc.query("""
+                SELECT completed, exact_restore, outcome_message, recorded_at
+                FROM action_recovery WHERE action_record_id = ?
+                """,
+                (rs, row) -> new ActionRecordStore.RecoveryOutcome(rs.getBoolean("completed"),
+                        rs.getBoolean("exact_restore"), rs.getString("outcome_message"),
+                        rs.getTimestamp("recorded_at").toInstant()), recordId);
+        return rows.isEmpty() ? null : rows.get(0);
+    }
+
+    @Override @Transactional
+    public void recordRecoveryOutcome(UUID recordId, ActionRecordStore.RecoveryOutcome outcome) {
+        jdbc.update("""
+                INSERT INTO action_recovery (action_record_id, completed, exact_restore, outcome_message)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT (action_record_id) DO UPDATE SET
+                    completed = EXCLUDED.completed,
+                    exact_restore = EXCLUDED.exact_restore,
+                    outcome_message = EXCLUDED.outcome_message,
+                    recorded_at = now()
+                """, recordId, outcome.completed(), outcome.exactRestore(), outcome.message());
+        appendAudit(recordId, outcome.completed() ? "RECOVERY_COMPLETED" : "RECOVERY_BLOCKED_OR_FAILED",
+                "system", "{\"exactRestore\":" + outcome.exactRestore() + "}");
+    }
+
     @Override @Transactional
     public void appendAudit(UUID requestId, String eventType, String actor, String detailJson) {
         jdbc.update("INSERT INTO action_audit_event (action_record_id, event_type, actor, detail) VALUES (?, ?, ?, CAST(? AS jsonb))",
