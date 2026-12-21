@@ -1,6 +1,6 @@
 # Security and Safety Principles
 
-Current implementation: the starter API uses single-user HTTP Basic authentication; actor and approver identities come from the authenticated principal. Before-state JSON is encrypted with AES-GCM using a 32-byte key supplied as base64 in `REVERT_AI_STATE_ENCRYPTION_KEY`. Action/audit/approval/recovery-attempt records are persisted in PostgreSQL. Recovery is serialized across instances with a 30-minute lease; a lease can expire during a very long external handler, so recovery must always use provider-side conflict/version checks and post-action verification. Production hardening and threat-model review are still required.
+Current implementation: the starter API uses single-user HTTP Basic authentication; actor and approver identities come from the authenticated principal. Before-state JSON is encrypted with AES-GCM using a 32-byte key supplied as base64 in `REVERT_AI_STATE_ENCRYPTION_KEY`. Action/audit/approval/recovery-attempt records are persisted in PostgreSQL. API error handling maps validation/state conflicts to 400/409 and connector/persistence faults to 502/503 with explicit warnings that external effects may be uncertain; clients should reconcile provider state before retrying. Recovery is serialized across instances with a 30-minute lease; a lease can expire during a very long external handler, so recovery must always use provider-side conflict/version checks and post-action verification. Production hardening and threat-model review are still required.
 
 ## Rules
 - Least privilege for every connector.
