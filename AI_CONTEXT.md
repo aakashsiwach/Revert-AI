@@ -26,7 +26,7 @@ Execution outcome is a separate dimension: SUCCEEDED, FAILED, PARTIAL, or UNKNOW
 - Agent developers needing guardrails around GitHub, PostgreSQL, and SaaS mutations.
 - Platform/security teams needing policy, history, and recovery evidence.
 
-## Proposed technical direction (not implemented)
+## Technical direction and current implementation
 - Java 21 and Spring Boot 3.x; confirm versions during scaffold.
 - Spring Boot starter / SDK as primary developer experience.
 - PostgreSQL for durable action and recovery metadata.
