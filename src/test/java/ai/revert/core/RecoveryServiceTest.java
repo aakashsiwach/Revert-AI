@@ -103,4 +103,34 @@ class RecoveryServiceTest {
         assertTrue(result.message().contains("does not match"));
     }
 
+    @Test void durableRecoveryRejectsPayloadChangedAfterOriginalExecution() {
+        ActionRegistry registry = new ActionRegistry();
+        var definition = new ActionDefinition("demo.payload-check", "1", "payload check", RiskLevel.LOW, Reversibility.REVERSIBLE, false, false);
+        registry.register(definition, new ActionHandler() {
+            public String actionDefinitionId() { return "demo.payload-check"; }
+            public Object captureBeforeState(ActionRequest request) { return null; }
+            public ExecutionOutcome execute(ActionRequest request) { return new ExecutionOutcome(ActionStatus.SUCCEEDED, "done", Map.of(), null); }
+        }, new RecoveryHandler() {
+            public String actionDefinitionId() { return "demo.payload-check"; }
+            public RecoveryResult recover(ActionRequest request, Object state) { fail("forged payload must not reach recovery handler"); return null; }
+        });
+        var executions = new ActionExecutionService(registry, new ConservativePolicyEngine());
+        var original = new ActionRequest(UUID.randomUUID(), "demo.payload-check", "owner", "same-target", "payload-key", Map.of("resourceId", "original"));
+        executions.execute(original);
+        ActionRecordStore records = mock(ActionRecordStore.class);
+        when(records.findForActor(original.requestId(), "owner")).thenReturn(
+                new ActionRecordStore.ActionRecordView(original.requestId(), definition.id(), "owner", "same-target",
+                        ActionStatus.SUCCEEDED, "LOW", "REVERSIBLE", java.time.Instant.now(), "done"));
+        when(records.requestMatches(original.requestId(), original)).thenReturn(true);
+        var forged = new ActionRequest(original.requestId(), definition.id(), "owner", "same-target", "payload-key", Map.of("resourceId", "attacker-controlled"));
+
+        var result = new RecoveryService(registry, executions, records).recover(forged);
+
+        assertFalse(result.completed());
+        assertTrue(result.message().contains("payload"));
+        verify(records).requestMatches(original.requestId(), forged);
+        verify(records, never()).recoveryOutcome(any());
+        verify(records, never()).recordRecoveryAttempt(any(), any());
+    }
+
 }
