@@ -74,7 +74,7 @@ Exit gate: new developer can run example from clean checkout.
 Exit gate: evidence guides next investment; roadmap revised from feedback.
 
 ## Phase 6 — Hardening and possible hosted offering
-- [x] External OIDC/JWT issuer authentication with mandatory audience validation and API/approver role mapping; local Basic starter remains available. identity and database isolation (actor-scoped records are not yet partitioned/enforced by tenant).
+- [x] External OIDC/JWT issuer authentication with mandatory audience validation and API/approver role mapping; local Basic starter remains available.
 - [ ] Tenant-aware identity and database isolation (actor-scoped records are not yet partitioned/enforced by tenant).
 - [ ] Secret/key management and encryption review.
 - [ ] Retention, deletion, and export controls.
