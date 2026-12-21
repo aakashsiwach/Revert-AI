@@ -86,6 +86,11 @@ class JdbcActionAuditQueryTest {
         var audit = records.auditForActor(id, "alice");
         assertTrue(audit.stream().anyMatch(event -> event.eventType().equals("RECOVERY_ATTEMPT_FAILED")));
         assertTrue(audit.stream().anyMatch(event -> event.eventType().equals("RECOVERY_ATTEMPT_COMPLETED")));
+        var attemptsForOwner = records.recoveryAttemptsForActor(id, "alice");
+        assertEquals(2, attemptsForOwner.size());
+        assertEquals("temporary failure", attemptsForOwner.get(0).message());
+        assertTrue(attemptsForOwner.get(1).verified());
+        assertTrue(records.recoveryAttemptsForActor(id, "bob").isEmpty());
     }
 
 }
