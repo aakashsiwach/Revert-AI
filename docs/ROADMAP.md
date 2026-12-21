@@ -15,8 +15,8 @@ Exit gate: MVP boundary and first demo workflow agreed; unknowns documented.
 - [x] Java scaffold and module boundaries.
 - [x] Typed action contract and reversibility model.
 - [x] Lifecycle status model, persistence interfaces, and enforced transition guards that prevent terminal records from reopening.
-- [x] Allow/deny/approval policy result.
-- [x] Core contract and execution unit tests.
+- [x] Allow/deny/approval policy result with irreversible-action approval and impossible snapshot-denial rules.
+- [x] Core contract, lifecycle, and policy unit tests.
 
 Exit gate: core model tests pass and action semantics documented.
 
