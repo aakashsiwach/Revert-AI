@@ -119,4 +119,34 @@ class RecoveryPreviewVerificationTest {
         assertEquals(2, calls.get(), "completed recovery must be cached and not rerun");
     }
 
+    @Test
+    void durableRecoveryLeaseBlocksSecondWorkerBeforeHandlerMutation() {
+        RecoveryHandler handler = new RecoveryHandler() {
+            public String actionDefinitionId() { return "demo.recovery"; }
+            public ConflictCheck verifyNoConflict(ActionRequest request, Object state) {
+                return new ConflictCheck(true, "safe");
+            }
+            public RecoveryResult recover(ActionRequest request, Object state) {
+                fail("handler must not run while another worker owns the lease");
+                return null;
+            }
+        };
+        ActionRegistry registry = registryWith(handler);
+        ActionExecutionService executions = new ActionExecutionService(registry, new ConservativePolicyEngine());
+        ActionRequest request = new ActionRequest(UUID.randomUUID(), "demo.recovery", "owner", "target", "key", Map.of());
+        executions.execute(request);
+        ActionRecordStore records = mock(ActionRecordStore.class);
+        when(records.findForActor(request.requestId(), "owner")).thenReturn(
+                new ActionRecordStore.ActionRecordView(request.requestId(), "demo.recovery", "owner", "target",
+                        ActionStatus.SUCCEEDED, "LOW", "REVERSIBLE", java.time.Instant.now(), "executed"));
+        when(records.claimRecovery(eq(request.requestId()), any(), any())).thenReturn(false);
+
+        RecoveryService.RecoveryOutcome outcome = new RecoveryService(registry, executions, records).recover(request);
+
+        assertFalse(outcome.completed());
+        assertTrue(outcome.message().contains("in progress"));
+        verify(records).claimRecovery(eq(request.requestId()), any(), any());
+        verify(records, never()).recordRecoveryAttempt(any(), any());
+    }
+
 }
