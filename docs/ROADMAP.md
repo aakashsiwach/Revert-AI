@@ -12,21 +12,21 @@ This is a milestone plan, not a day-by-day schedule. Repository baseline: active
 Exit gate: MVP boundary and first demo workflow agreed; unknowns documented.
 
 ## Phase 1 — Domain model and lifecycle
-- [ ] Java scaffold and module boundaries.
-- [ ] Typed action contract and reversibility model.
-- [ ] Lifecycle state machine and persistence interfaces.
-- [ ] Allow/deny/approval policy result.
-- [ ] Tests for invalid contracts and transitions.
+- [x] Java scaffold and module boundaries.
+- [x] Typed action contract and reversibility model.
+- [x] Lifecycle status model and persistence interfaces (formal transition guards remain incomplete).
+- [x] Allow/deny/approval policy result.
+- [x] Core contract and execution unit tests.
 
 Exit gate: core model tests pass and action semantics documented.
 
 ## Phase 2 — Capture, execute, verify
-- [ ] PostgreSQL persistence and Flyway migrations.
-- [ ] Before-state capture contract and safe sample.
-- [ ] Execution adapter and idempotency.
-- [ ] Explicit success/failure/partial/unknown outcome handling.
-- [ ] Audit events and action receipt.
-- [ ] Timeout and duplicate-request integration tests.
+- [x] PostgreSQL persistence and Flyway migrations.
+- [x] Before-state capture contract and safe connector examples.
+- [x] Execution adapter and durable request fingerprint idempotency.
+- [x] Explicit success/failure/partial/unknown outcome handling.
+- [x] Audit events and actor-scoped action receipt.
+- [ ] Timeout, unknown-outcome reconciliation, and duplicate-request integration tests.
 
 Exit gate: controlled demo action durably tracked and verified.
 
@@ -51,7 +51,8 @@ Exit gate: safe end-to-end recovery demo passes; unsafe recovery is refused.
 - [x] Spring Boot starter configuration and extension points.
 - [x] REST API and two connector examples (standalone example application remains planned).
 - [x] Docker Compose and Quickstart documentation (validated against the current starter setup).
-- [ ] CI build, tests, formatting, and dependency/security checks.
+- [x] CI Java 21 build, unit/integration tests, and PostgreSQL/Flyway verification.
+- [ ] Formatting/lint and dependency/container security scans.
 
 Exit gate: new developer can run example from clean checkout.
 
