@@ -129,6 +129,27 @@ public class JdbcActionRecordStore implements ActionRecordStore {
         appendAudit(recordId, outcome.completed() ? "RECOVERY_ATTEMPT_COMPLETED" : "RECOVERY_ATTEMPT_FAILED",
                 "system", "{\"exactRestore\":" + outcome.exactRestore() + ",\"verified\":" + outcome.verified() + "}");
     }
+    @Override @Transactional
+    public boolean claimRecovery(UUID recordId, UUID lockToken, java.time.Duration lease) {
+        var claimed = jdbc.query("""
+                INSERT INTO action_recovery_lock (action_record_id, lock_token, lease_until)
+                VALUES (?, ?, now() + (? * interval '1 second'))
+                ON CONFLICT (action_record_id) DO UPDATE SET
+                    lock_token = EXCLUDED.lock_token,
+                    lease_until = EXCLUDED.lease_until,
+                    updated_at = now()
+                WHERE action_recovery_lock.lease_until < now()
+                RETURNING lock_token
+                """,
+                (rs, row) -> rs.getObject("lock_token", UUID.class), recordId, lockToken, lease.toSeconds());
+        return claimed.size() == 1 && lockToken.equals(claimed.get(0));
+    }
+
+    @Override @Transactional
+    public void releaseRecovery(UUID recordId, UUID lockToken) {
+        jdbc.update("DELETE FROM action_recovery_lock WHERE action_record_id=? AND lock_token=?", recordId, lockToken);
+    }
+
     @Override
     public java.util.List<ActionRecordStore.RecoveryAttemptView> recoveryAttemptsForActor(UUID recordId, String actor) {
         return jdbc.query("""
