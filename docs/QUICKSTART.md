@@ -105,6 +105,7 @@ Recovery:
 curl -u "$REVERT_AI_API_USERNAME:$REVERT_AI_API_PASSWORD" \
   -X POST http://localhost:8080/api/v1/actions/recover \
   -H "Content-Type: application/json" \
+  -H "Idempotency-Key: recovery-issue-123-v1" \
   -d '<same original action request JSON>'
 ```
 
