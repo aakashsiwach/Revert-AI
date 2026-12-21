@@ -61,7 +61,7 @@ class PostgresRecoveryLifecycleIntegrationTest {
 
         assertEquals("SUCCEEDED", executed.status().name());
         assertTrue(preview.eligible());
-        assertEquals("ci-key\", jdbc.queryForObject(\"SELECT encryption_key_id FROM action_before_state WHERE action_record_id=?\", String.class, requestId));
+        assertEquals("ci-key", jdbc.queryForObject("SELECT encryption_key_id FROM action_before_state WHERE action_record_id=?", String.class, requestId));
         assertTrue(recovered.completed());
         assertTrue(recovered.exactRestore());
         assertTrue(recovered.verified());
