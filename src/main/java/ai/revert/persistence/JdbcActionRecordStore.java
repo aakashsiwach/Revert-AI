@@ -44,13 +44,20 @@ public class JdbcActionRecordStore implements ActionRecordStore {
     }
     @Override @Transactional
     public void recordPolicy(UUID requestId, PolicyDecision decision, String reason, ActionStatus status) {
-        jdbc.update("UPDATE action_record SET policy_decision=?, policy_reason=?, status=?, updated_at=now() WHERE id=?",
-                decision.name(), reason, status.name(), requestId);
+        ActionStatus current = status(requestId);
+        ai.revert.core.ActionLifecycle.requireTransition(current, status);
+        int changed = jdbc.update("UPDATE action_record SET policy_decision=?, policy_reason=?, status=?, updated_at=now() WHERE id=? AND status=?",
+                decision.name(), reason, status.name(), requestId, current.name());
+        if (changed != 1) throw new IllegalStateException("Action status changed concurrently while recording policy");
         appendAudit(requestId, "POLICY_" + decision.name(), "system", "{\"reason\":\""+escape(reason)+"\"}");
     }
     @Override @Transactional
     public void markExecuting(UUID requestId) {
-        jdbc.update("UPDATE action_record SET status='EXECUTING', updated_at=now() WHERE id=?", requestId);
+        ActionStatus current = status(requestId);
+        ai.revert.core.ActionLifecycle.requireTransition(current, ActionStatus.EXECUTING);
+        int changed = jdbc.update("UPDATE action_record SET status='EXECUTING', updated_at=now() WHERE id=? AND status=?",
+                requestId, current.name());
+        if (changed != 1) throw new IllegalStateException("Action status changed concurrently before execution");
         appendAudit(requestId, "ACTION_EXECUTING", "system", "{}");
     }
     @Override
@@ -87,14 +94,20 @@ public class JdbcActionRecordStore implements ActionRecordStore {
     }
     @Override @Transactional
     public void recordBeforeStateReference(UUID requestId, String reference) {
-        jdbc.update("UPDATE action_record SET before_state_ref=?, status=?, updated_at=now() WHERE id=?",
-                reference, ActionStatus.CAPTURED.name(), requestId);
+        ActionStatus current = status(requestId);
+        ai.revert.core.ActionLifecycle.requireTransition(current, ActionStatus.CAPTURED);
+        int changed = jdbc.update("UPDATE action_record SET before_state_ref=?, status=?, updated_at=now() WHERE id=? AND status=?",
+                reference, ActionStatus.CAPTURED.name(), requestId, current.name());
+        if (changed != 1) throw new IllegalStateException("Action status changed concurrently during snapshot capture");
         appendAudit(requestId, "BEFORE_STATE_CAPTURED", "system", "{\"reference\":\""+escape(reference)+"\"}");
     }
     @Override @Transactional
     public void recordOutcome(UUID requestId, ExecutionOutcome outcome) {
-        jdbc.update("UPDATE action_record SET status=?, outcome_message=?, updated_at=now() WHERE id=?",
-                outcome.status().name(), outcome.message(), requestId);
+        ActionStatus current = status(requestId);
+        ai.revert.core.ActionLifecycle.requireTransition(current, outcome.status());
+        int changed = jdbc.update("UPDATE action_record SET status=?, outcome_message=?, updated_at=now() WHERE id=? AND status=?",
+                outcome.status().name(), outcome.message(), requestId, current.name());
+        if (changed != 1) throw new IllegalStateException("Action status changed concurrently while persisting outcome");
         appendAudit(requestId, "OUTCOME_" + outcome.status().name(), "system", "{}");
     }
     @Override
