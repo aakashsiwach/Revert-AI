@@ -120,6 +120,16 @@ public class JdbcActionRecordStore implements ActionRecordStore {
                 "system", "{\"exactRestore\":" + outcome.exactRestore() + ",\"verified\":" + outcome.verified() + "}");
     }
     @Override @Transactional
+    public void recordRecoveryAttempt(UUID recordId, ActionRecordStore.RecoveryOutcome outcome) {
+        jdbc.update("""
+                INSERT INTO action_recovery_attempt
+                    (action_record_id, completed, exact_restore, verified, outcome_message)
+                VALUES (?, ?, ?, ?, ?)
+                """, recordId, outcome.completed(), outcome.exactRestore(), outcome.verified(), outcome.message());
+        appendAudit(recordId, outcome.completed() ? "RECOVERY_ATTEMPT_COMPLETED" : "RECOVERY_ATTEMPT_FAILED",
+                "system", "{\"exactRestore\":" + outcome.exactRestore() + ",\"verified\":" + outcome.verified() + "}");
+    }
+    @Override @Transactional
     public void appendAudit(UUID requestId, String eventType, String actor, String detailJson) {
         jdbc.update("INSERT INTO action_audit_event (action_record_id, event_type, actor, detail) VALUES (?, ?, ?, CAST(? AS jsonb))",
                 requestId, eventType, actor, detailJson == null ? "{}" : detailJson);
