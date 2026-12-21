@@ -109,6 +109,7 @@ public class ActionExecutionService {
             }
         }
         recordIds.put(request.requestId(), recordId);
+        idempotencyFingerprints.putIfAbsent(scope, requestFingerprint);
         UUID executionToken = UUID.randomUUID();
         boolean executionLease = false;
         if (recordStore != null) {
