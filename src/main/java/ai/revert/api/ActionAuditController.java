@@ -21,6 +21,11 @@ public class ActionAuditController {
         this.records = records;
     }
 
+    @Autowired
+    public void setIntegrityService(AuditIntegrityService integrityService) {
+        this.integrityService = integrityService;
+    }
+
     @GetMapping("/{recordId}/audit")
     public ResponseEntity<List<AuditEvent>> getAudit(@PathVariable UUID recordId, Authentication authentication) {
         var events = records.auditForActor(recordId, authentication.getName());
