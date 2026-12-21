@@ -16,17 +16,10 @@ public class RecoveryService {
     private final BeforeStateStore beforeStateStore;
     private final Map<UUID, RecoveryOutcome> recoveryOutcomes = new ConcurrentHashMap<>();
 
-    public RecoveryService(ActionRegistry registry, ActionExecutionService executions) {
-        this(registry, executions, null, null);
-    }
-    public RecoveryService(ActionRegistry registry, ActionExecutionService executions, ActionRecordStore recordStore) {
-        this(registry, executions, recordStore, null);
-    }
+    public RecoveryService(ActionRegistry registry, ActionExecutionService executions) { this(registry, executions, null, null); }
+    public RecoveryService(ActionRegistry registry, ActionExecutionService executions, ActionRecordStore recordStore) { this(registry, executions, recordStore, null); }
     public RecoveryService(ActionRegistry registry, ActionExecutionService executions, ActionRecordStore recordStore, BeforeStateStore beforeStateStore) {
-        this.registry = registry;
-        this.executions = executions;
-        this.recordStore = recordStore;
-        this.beforeStateStore = beforeStateStore;
+        this.registry = registry; this.executions = executions; this.recordStore = recordStore; this.beforeStateStore = beforeStateStore;
     }
 
     /** Read-only eligibility/conflict check; never executes a recovery handler or persists a result. */
@@ -49,8 +42,7 @@ public class RecoveryService {
         RecoveryHandler handler = registry.recoveryHandler(definition.id());
         if (handler == null) return blocked(request, "No trusted recovery handler registered", definition.reversibility());
         Object snapshot = snapshot(request.requestId(), recordId);
-        if (definition.beforeStateRequired() && snapshot == null)
-            return blocked(request, "Required before-state is unavailable", definition.reversibility());
+        if (definition.beforeStateRequired() && snapshot == null) return blocked(request, "Required before-state is unavailable", definition.reversibility());
         try {
             RecoveryHandler.ConflictCheck conflict = handler.verifyNoConflict(request, snapshot);
             return new RecoveryPlan(request.requestId(), definition.id(), request.target(), definition.reversibility(),
@@ -62,42 +54,44 @@ public class RecoveryService {
         }
     }
 
-    public synchronized RecoveryOutcome recover(ActionRequest originalRequest) {
-        ActionDefinition definition = registry.definition(originalRequest.actionDefinitionId());
-        if (definition == null) return save(originalRequest.requestId(), new RecoveryOutcome(false, false, false, "Action is not registered"));
-        UUID recordId = executions.recordId(originalRequest.requestId());
+    public synchronized RecoveryOutcome recover(ActionRequest request) {
+        UUID recordId = executions.recordId(request.requestId());
+        // Validate authorization before any outcome/cache/audit writes; a rejected caller
+        // must not be able to poison the owner's durable recovery status.
         if (recordStore != null) {
-            ActionRecordStore.ActionRecordView receipt = recordStore.findForActor(recordId, originalRequest.actor());
-            if (receipt == null)
-                return save(originalRequest.requestId(), new RecoveryOutcome(false, false, false, "Original action is missing or is not owned by the authenticated actor"));
-            if (!receipt.actionDefinitionId().equals(originalRequest.actionDefinitionId()) || !receipt.target().equals(originalRequest.target()))
-                return save(originalRequest.requestId(), new RecoveryOutcome(false, false, false, "Recovery request does not match the original action receipt"));
+            ActionRecordStore.ActionRecordView receipt = recordStore.findForActor(recordId, request.actor());
+            if (receipt == null) return denied("Original action is missing or is not owned by the authenticated actor");
+            if (!receipt.actionDefinitionId().equals(request.actionDefinitionId()) || !receipt.target().equals(request.target()))
+                return denied("Recovery request does not match the original action receipt");
         }
-        RecoveryOutcome prior = recoveryOutcomes.get(originalRequest.requestId());
-        if (prior != null) return prior;
+        ActionDefinition definition = registry.definition(request.actionDefinitionId());
+        if (definition == null) return denied("Action is not registered");
+
+        RecoveryOutcome prior = recoveryOutcomes.get(request.requestId());
+        if (prior != null && prior.completed()) return prior;
         if (recordStore != null) {
             ActionRecordStore.RecoveryOutcome persisted = recordStore.recoveryOutcome(recordId);
-            if (persisted != null) {
+            if (persisted != null && persisted.completed()) {
                 RecoveryOutcome restored = new RecoveryOutcome(persisted.completed(), persisted.exactRestore(), persisted.verified(), persisted.message());
-                recoveryOutcomes.put(originalRequest.requestId(), restored);
+                recoveryOutcomes.put(request.requestId(), restored);
                 return restored;
             }
         }
-        RecoveryPlan plan = preview(originalRequest);
-        if (!plan.eligible()) return save(originalRequest.requestId(), new RecoveryOutcome(false, false, false, plan.message()));
+        // Failed/blocked attempts may be retried, but the fresh conflict check must pass.
+        RecoveryPlan plan = preview(request);
+        if (!plan.eligible()) return save(request.requestId(), new RecoveryOutcome(false, false, false, plan.message()));
         RecoveryHandler handler = registry.recoveryHandler(definition.id());
-        Object snapshot = snapshot(originalRequest.requestId(), recordId);
+        Object snapshot = snapshot(request.requestId(), recordId);
         try {
-            RecoveryHandler.RecoveryResult result = handler.recover(originalRequest, snapshot);
-            if (!result.completed())
-                return save(originalRequest.requestId(), new RecoveryOutcome(false, result.exactRestore(), false, result.message()));
-            RecoveryHandler.Verification verification = handler.verifyRecoveredState(originalRequest, snapshot, result);
+            RecoveryHandler.RecoveryResult result = handler.recover(request, snapshot);
+            if (!result.completed()) return save(request.requestId(), new RecoveryOutcome(false, result.exactRestore(), false, result.message()));
+            RecoveryHandler.Verification verification = handler.verifyRecoveredState(request, snapshot, result);
             String message = result.message() + (verification.verified()
                     ? " Post-recovery verification passed: " + verification.message()
                     : " Recovery handler completed, but post-recovery state is not verified: " + verification.message());
-            return save(originalRequest.requestId(), new RecoveryOutcome(true, result.exactRestore(), verification.verified(), message));
+            return save(request.requestId(), new RecoveryOutcome(true, result.exactRestore(), verification.verified(), message));
         } catch (RuntimeException exception) {
-            return save(originalRequest.requestId(), new RecoveryOutcome(false, false, false,
+            return save(request.requestId(), new RecoveryOutcome(false, false, false,
                     "Recovery handler threw; inspect target state before retry. " + exception.getClass().getSimpleName()));
         }
     }
@@ -121,23 +115,22 @@ public class RecoveryService {
         return new RecoveryPlan(request.requestId(), request.actionDefinitionId(), request.target(), reversibility,
                 null, false, false, false, message);
     }
+    private RecoveryOutcome denied(String message) { return new RecoveryOutcome(false, false, false, message); }
     private RecoveryOutcome save(UUID id, RecoveryOutcome outcome) {
-        recoveryOutcomes.putIfAbsent(id, outcome);
-        RecoveryOutcome canonical = recoveryOutcomes.get(id);
+        recoveryOutcomes.put(id, outcome);
         if (recordStore != null) {
             UUID recordId = executions.recordId(id);
             recordStore.recordRecoveryOutcome(recordId, new ActionRecordStore.RecoveryOutcome(
-                    canonical.completed(), canonical.exactRestore(), canonical.verified(), canonical.message(), java.time.Instant.now()));
+                    outcome.completed(), outcome.exactRestore(), outcome.verified(), outcome.message(), java.time.Instant.now()));
+            recordStore.recordRecoveryAttempt(recordId, outcome);
         }
-        return canonical;
+        return outcome;
     }
 
     public record RecoveryPlan(UUID requestId, String actionDefinitionId, String target, Reversibility reversibility,
                                ActionStatus originalStatus, boolean snapshotAvailable, boolean conflictCheckPassed,
                                boolean eligible, String message) {}
     public record RecoveryOutcome(boolean completed, boolean exactRestore, boolean verified, String message) {
-        public RecoveryOutcome(boolean completed, boolean exactRestore, String message) {
-            this(completed, exactRestore, false, message);
-        }
+        public RecoveryOutcome(boolean completed, boolean exactRestore, String message) { this(completed, exactRestore, false, message); }
     }
 }
