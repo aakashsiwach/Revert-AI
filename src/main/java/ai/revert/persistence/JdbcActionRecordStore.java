@@ -16,7 +16,6 @@ import java.util.UUID;
 public class JdbcActionRecordStore implements ActionRecordStore {
     private final JdbcTemplate jdbc;
     private final ObjectMapper objectMapper;
-
     public JdbcActionRecordStore(JdbcTemplate jdbc, ObjectMapper objectMapper) {
         this.jdbc = jdbc;
         this.objectMapper = objectMapper.copy().enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS);
@@ -39,70 +38,58 @@ public class JdbcActionRecordStore implements ActionRecordStore {
                 "SELECT id, request_fingerprint FROM action_record WHERE action_definition_id=? AND idempotency_key=?",
                 (rs, row) -> new StoredFingerprint(rs.getObject("id", UUID.class), rs.getString("request_fingerprint")),
                 definition.id(), request.idempotencyKey());
-        if (!fingerprint.equals(canonical.fingerprint()))
-            throw new IllegalStateException("Idempotency key reused with a different request payload");
+        if (!fingerprint.equals(canonical.fingerprint())) throw new IllegalStateException("Idempotency key reused with a different request payload");
         if (inserted == 1) appendAudit(canonical.id(), "ACTION_CREATED", request.actor(), "{}");
         return new ActionRecordStore.RecordCreation(canonical.id(), inserted == 1);
     }
-
     @Override @Transactional
     public void recordPolicy(UUID requestId, PolicyDecision decision, String reason, ActionStatus status) {
         jdbc.update("UPDATE action_record SET policy_decision=?, policy_reason=?, status=?, updated_at=now() WHERE id=?",
                 decision.name(), reason, status.name(), requestId);
         appendAudit(requestId, "POLICY_" + decision.name(), "system", "{\"reason\":\""+escape(reason)+"\"}");
     }
-
     @Override @Transactional
     public void markExecuting(UUID requestId) {
         jdbc.update("UPDATE action_record SET status='EXECUTING', updated_at=now() WHERE id=?", requestId);
         appendAudit(requestId, "ACTION_EXECUTING", "system", "{}");
     }
-
     @Override
     public ActionRecordView findForActor(UUID recordId, String actor) {
         var rows = jdbc.query("SELECT id, action_definition_id, actor, target, status, risk_level, reversibility, created_at, outcome_message FROM action_record WHERE id=? AND actor=?",
                 (rs, row) -> new ActionRecordView(rs.getObject("id", UUID.class), rs.getString("action_definition_id"),
                         rs.getString("actor"), rs.getString("target"), ActionStatus.valueOf(rs.getString("status")),
-                        rs.getString("risk_level"), rs.getString("reversibility"),
-                        rs.getTimestamp("created_at").toInstant(), rs.getString("outcome_message")), recordId, actor);
+                        rs.getString("risk_level"), rs.getString("reversibility"), rs.getTimestamp("created_at").toInstant(),
+                        rs.getString("outcome_message")), recordId, actor);
         return rows.isEmpty() ? null : rows.get(0);
     }
-
     @Override
     public java.util.List<AuditEventView> auditForActor(UUID recordId, String actor) {
         return jdbc.query("""
                 SELECT e.id, e.event_type, e.actor, e.detail::text AS detail_json, e.occurred_at
-                FROM action_audit_event e
-                JOIN action_record r ON r.id = e.action_record_id
-                WHERE r.id = ? AND r.actor = ?
-                ORDER BY e.id ASC
+                FROM action_audit_event e JOIN action_record r ON r.id = e.action_record_id
+                WHERE r.id = ? AND r.actor = ? ORDER BY e.id ASC
                 """,
-                (rs, row) -> new AuditEventView(rs.getLong("id"), rs.getString("event_type"),
-                        rs.getString("actor"), rs.getString("detail_json"),
-                        rs.getTimestamp("occurred_at").toInstant()), recordId, actor);
+                (rs, row) -> new AuditEventView(rs.getLong("id"), rs.getString("event_type"), rs.getString("actor"),
+                        rs.getString("detail_json"), rs.getTimestamp("occurred_at").toInstant()), recordId, actor);
     }
-
     @Override
     public ActionStatus status(UUID requestId) {
         var statuses = jdbc.query("SELECT status FROM action_record WHERE id=?",
                 (rs, row) -> ActionStatus.valueOf(rs.getString("status")), requestId);
         return statuses.isEmpty() ? null : statuses.get(0);
     }
-
     @Override @Transactional
     public void recordBeforeStateReference(UUID requestId, String reference) {
         jdbc.update("UPDATE action_record SET before_state_ref=?, status=?, updated_at=now() WHERE id=?",
                 reference, ActionStatus.CAPTURED.name(), requestId);
         appendAudit(requestId, "BEFORE_STATE_CAPTURED", "system", "{\"reference\":\""+escape(reference)+"\"}");
     }
-
     @Override @Transactional
     public void recordOutcome(UUID requestId, ExecutionOutcome outcome) {
         jdbc.update("UPDATE action_record SET status=?, outcome_message=?, updated_at=now() WHERE id=?",
                 outcome.status().name(), outcome.message(), requestId);
         appendAudit(requestId, "OUTCOME_" + outcome.status().name(), "system", "{}");
     }
-
     @Override
     public ExecutionOutcome outcome(UUID requestId) {
         var rows = jdbc.query("SELECT status, outcome_message, updated_at FROM action_record WHERE id=?",
@@ -113,57 +100,38 @@ public class JdbcActionRecordStore implements ActionRecordStore {
                 }, requestId);
         return rows.stream().filter(java.util.Objects::nonNull).findFirst().orElse(null);
     }
-
     @Override
     public ActionRecordStore.RecoveryOutcome recoveryOutcome(UUID recordId) {
-        var rows = jdbc.query("""
-                SELECT completed, exact_restore, outcome_message, recorded_at
-                FROM action_recovery WHERE action_record_id = ?
-                """,
-                (rs, row) -> new ActionRecordStore.RecoveryOutcome(rs.getBoolean("completed"),
-                        rs.getBoolean("exact_restore"), rs.getString("outcome_message"),
-                        rs.getTimestamp("recorded_at").toInstant()), recordId);
+        var rows = jdbc.query("SELECT completed, exact_restore, verified, outcome_message, recorded_at FROM action_recovery WHERE action_record_id = ?",
+                (rs, row) -> new ActionRecordStore.RecoveryOutcome(rs.getBoolean("completed"), rs.getBoolean("exact_restore"),
+                        rs.getBoolean("verified"), rs.getString("outcome_message"), rs.getTimestamp("recorded_at").toInstant()), recordId);
         return rows.isEmpty() ? null : rows.get(0);
     }
-
     @Override @Transactional
     public void recordRecoveryOutcome(UUID recordId, ActionRecordStore.RecoveryOutcome outcome) {
         jdbc.update("""
-                INSERT INTO action_recovery (action_record_id, completed, exact_restore, outcome_message)
-                VALUES (?, ?, ?, ?)
-                ON CONFLICT (action_record_id) DO UPDATE SET
-                    completed = EXCLUDED.completed,
-                    exact_restore = EXCLUDED.exact_restore,
-                    outcome_message = EXCLUDED.outcome_message,
-                    recorded_at = now()
-                """, recordId, outcome.completed(), outcome.exactRestore(), outcome.message());
+                INSERT INTO action_recovery (action_record_id, completed, exact_restore, verified, outcome_message)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT (action_record_id) DO UPDATE SET completed = EXCLUDED.completed,
+                    exact_restore = EXCLUDED.exact_restore, verified = EXCLUDED.verified,
+                    outcome_message = EXCLUDED.outcome_message, recorded_at = now()
+                """, recordId, outcome.completed(), outcome.exactRestore(), outcome.verified(), outcome.message());
         appendAudit(recordId, outcome.completed() ? "RECOVERY_COMPLETED" : "RECOVERY_BLOCKED_OR_FAILED",
-                "system", "{\"exactRestore\":" + outcome.exactRestore() + "}");
+                "system", "{\"exactRestore\":" + outcome.exactRestore() + ",\"verified\":" + outcome.verified() + "}");
     }
-
     @Override @Transactional
     public void appendAudit(UUID requestId, String eventType, String actor, String detailJson) {
         jdbc.update("INSERT INTO action_audit_event (action_record_id, event_type, actor, detail) VALUES (?, ?, ?, CAST(? AS jsonb))",
                 requestId, eventType, actor, detailJson == null ? "{}" : detailJson);
     }
-
     private String fingerprint(ActionRequest request) {
         try {
             var canonical = new TreeMap<String, Object>();
-            canonical.put("actionDefinitionId", request.actionDefinitionId());
-            canonical.put("actor", request.actor());
-            canonical.put("target", request.target());
-            canonical.put("payload", request.payload());
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
-                    .digest(objectMapper.writeValueAsBytes(canonical)));
-        } catch (Exception exception) {
-            throw new IllegalArgumentException("Unable to fingerprint action request", exception);
-        }
+            canonical.put("actionDefinitionId", request.actionDefinitionId()); canonical.put("actor", request.actor());
+            canonical.put("target", request.target()); canonical.put("payload", request.payload());
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(objectMapper.writeValueAsBytes(canonical)));
+        } catch (Exception exception) { throw new IllegalArgumentException("Unable to fingerprint action request", exception); }
     }
-
     private record StoredFingerprint(UUID id, String fingerprint) {}
-
-    private String escape(String value) {
-        return value == null ? "" : value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ");
-    }
+    private String escape(String value) { return value == null ? "" : value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " "); }
 }
