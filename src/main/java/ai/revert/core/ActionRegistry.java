@@ -20,6 +20,9 @@ public class ActionRegistry {
         if (recovery != null) recoveryHandlers.put(definition.id(), recovery);
     }
     public ActionDefinition definition(String id) { return definitions.get(id); }
+    public java.util.List<ActionDefinition> definitions() {
+        return definitions.values().stream().sorted(java.util.Comparator.comparing(ActionDefinition::id)).toList();
+    }
     public ActionHandler handler(String id) { return handlers.get(id); }
     public RecoveryHandler recoveryHandler(String id) { return recoveryHandlers.get(id); }
 }
