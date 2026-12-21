@@ -25,7 +25,10 @@ public class ActionExecutionController {
         ActionRequest request = new ActionRequest(body.requestId(), body.actionDefinitionId(), authentication.getName(),
                 body.target(), body.idempotencyKey(), body.payload());
         try {
-            return ResponseEntity.ok(executionService.execute(request));
+            ExecutionOutcome outcome = executionService.execute(request);
+            java.util.Map<String, Object> evidence = new java.util.HashMap<>(outcome.evidence());
+            evidence.put("recordId", executionService.recordId(request.requestId()).toString());
+            return ResponseEntity.ok(new ExecutionOutcome(outcome.status(), outcome.message(), evidence, outcome.observedAt()));
         } catch (IllegalArgumentException exception) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                     .body(new ExecutionOutcome(ai.revert.core.model.ActionStatus.FAILED, exception.getMessage(), Map.of(), null));
