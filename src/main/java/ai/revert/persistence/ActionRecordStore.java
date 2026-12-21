@@ -26,7 +26,8 @@ public interface ActionRecordStore {
     void recordRecoveryResult(UUID recordId, RecoveryOutcome outcome);
     void recordRecoveryResult(UUID recordId, RecoveryOutcome outcome, String idempotencyKey);
     void recordRecoveryAttempt(UUID recordId, RecoveryOutcome outcome);
-    boolean claimRecovery(UUID recordId, UUID lockToken, java.time.Duration lease);\n    boolean renewRecovery(UUID recordId, UUID lockToken, java.time.Duration lease);
+    boolean claimRecovery(UUID recordId, UUID lockToken, java.time.Duration lease);
+    boolean renewRecovery(UUID recordId, UUID lockToken, java.time.Duration lease);
     boolean claimExecution(UUID recordId, UUID lockToken, java.time.Duration lease);
     void releaseExecution(UUID recordId, UUID lockToken);
     void releaseRecovery(UUID recordId, UUID lockToken);
