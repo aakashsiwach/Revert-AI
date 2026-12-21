@@ -32,6 +32,8 @@ public class RecoveryService {
             if (receipt == null) return blocked(request, "Original action is missing or is not owned by the authenticated actor", definition.reversibility());
             if (!receipt.actionDefinitionId().equals(request.actionDefinitionId()) || !receipt.target().equals(request.target()))
                 return blocked(request, "Recovery request does not match the original action receipt", definition.reversibility());
+            if (!recordStore.requestMatches(recordId, request))
+                return blocked(request, "Recovery request payload does not match the original action fingerprint", definition.reversibility());
         }
         if (definition.reversibility() == Reversibility.IRREVERSIBLE || definition.reversibility() == Reversibility.UNKNOWN)
             return blocked(request, "Action is classified as non-reversible or unknown", definition.reversibility());
@@ -63,6 +65,8 @@ public class RecoveryService {
             if (receipt == null) return denied("Original action is missing or is not owned by the authenticated actor");
             if (!receipt.actionDefinitionId().equals(request.actionDefinitionId()) || !receipt.target().equals(request.target()))
                 return denied("Recovery request does not match the original action receipt");
+            if (!recordStore.requestMatches(recordId, request))
+                return denied("Recovery request payload does not match the original action fingerprint");
         }
         ActionDefinition definition = registry.definition(request.actionDefinitionId());
         if (definition == null) return denied("Action is not registered");
