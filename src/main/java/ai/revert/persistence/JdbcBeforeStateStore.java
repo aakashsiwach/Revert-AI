@@ -25,13 +25,13 @@ public class JdbcBeforeStateStore implements BeforeStateStore {
     private static final int NONCE_BYTES = 12;
     private final JdbcTemplate jdbc;
     private final ObjectMapper mapper;
-    private final Environment environment;
+    private final Environment environment;\n    private final ActionRecordStore records;
     private final SecureRandom random = new SecureRandom();
 
-    public JdbcBeforeStateStore(JdbcTemplate jdbc, ObjectMapper mapper, Environment environment) {
+    public JdbcBeforeStateStore(JdbcTemplate jdbc, ObjectMapper mapper, Environment environment, ActionRecordStore records) {
         this.jdbc = jdbc;
         this.mapper = mapper;
-        this.environment = environment;
+        this.environment = environment;\n        this.records = records;
     }
 
     @Override @Transactional
@@ -45,8 +45,7 @@ public class JdbcBeforeStateStore implements BeforeStateStore {
                     actionRecordId, actionRecordId, encrypted, nonce, currentKeyId);
             jdbc.update("UPDATE action_record SET before_state_ref=?, status='CAPTURED', updated_at=now() WHERE id=?",
                     actionRecordId.toString(), actionRecordId);
-            jdbc.update("INSERT INTO action_audit_event (action_record_id, event_type, actor, detail) VALUES (?, 'BEFORE_STATE_CAPTURED', 'system', '{}')",
-                    actionRecordId);
+            records.appendAudit(actionRecordId, "BEFORE_STATE_CAPTURED", "system", "{}");
             return actionRecordId.toString();
         } catch (Exception exception) {
             throw new IllegalStateException("Before-state encryption or persistence failed; action must not execute", exception);
