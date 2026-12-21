@@ -27,7 +27,8 @@ Exit gate: core model tests pass and action semantics documented.
 - [x] Explicit success/failure/partial/unknown outcome handling.
 - [x] Audit events and actor-scoped action receipt.
 - [x] Duplicate-request and execution-lease persistence tests.
-- [ ] Timeout and unknown-outcome reconciliation integration tests.
+- [x] Unit test that handler timeout/exception yields UNKNOWN_OUTCOME and is not blindly retried.
+- [ ] Provider-specific timeout reconciliation and partial-state integration tests.
 
 Exit gate: controlled demo action durably tracked and verified.
 
