@@ -1,8 +1,15 @@
+# syntax=docker/dockerfile:1.7
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /workspace
 COPY pom.xml .
 COPY src src
-RUN mvn -B -DskipTests package
+RUN --mount=type=cache,target=/root/.m2 \
+    for attempt in 1 2 3; do \
+      mvn -B -DskipTests package && break || { \
+        if [ "$attempt" -eq 3 ]; then exit 1; fi; \
+        echo "Maven dependency download failed; retry $attempt/3"; sleep $((attempt * 10)); \
+      }; \
+    done
 
 FROM eclipse-temurin:21-jre
 WORKDIR /app
