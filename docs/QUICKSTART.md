@@ -95,6 +95,17 @@ curl -u "$REVERT_AI_API_USERNAME:$REVERT_AI_API_PASSWORD" \
 
 The preview checks the durable owner/action/target receipt, original execution result, snapshot availability, registered recovery handler, and connector conflict check. It does not mutate the target or persist a recovery result. Recovery itself repeats the checks to reduce time-of-check/time-of-use risk. For GitHub issue labels, recovery verifies current labels still match the intended action result; if newer edits are detected, it refuses to overwrite them. After restore it reads labels again and reports whether they match the captured before-state.
 
+## Read recovery attempt history
+
+List every recorded recovery attempt for an action, including failed and verified results. The endpoint is owner-scoped and returns 404 when there are no attempts or the record is not owned by the caller.
+
+```bash
+curl -u "$REVERT_AI_API_USERNAME:$REVERT_AI_API_PASSWORD" \
+  http://localhost:8080/api/v1/actions/<recordId>/recovery/attempts
+```
+
+Each entry includes attempt ID, completion, exact-restore flag, verification flag, result message, and timestamp. Attempt rows are append-only; the current recovery outcome endpoint reports the latest result.
+
 ## Security notes
 
 The starter uses configured HTTP Basic authentication and derives action/approver identity from the authenticated principal. This is a single-user starter configuration. Use OAuth/OIDC, role-based approval policy, secret management, TLS, and a security review before production exposure.
