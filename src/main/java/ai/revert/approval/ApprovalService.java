@@ -21,7 +21,7 @@ public class ApprovalService {
         UUID id = UUID.randomUUID();
         Instant expiry = Instant.now().plus(ttl);
         jdbc.update("INSERT INTO action_approval (id, action_record_id, requested_by, status, expires_at) VALUES (?, ?, ?, 'PENDING', ?)",
-                id, actionRecordId, requestedBy, expiry);
+                id, actionRecordId, requestedBy, java.sql.Timestamp.from(expiry));
         jdbc.update("UPDATE action_record SET status='APPROVAL_PENDING', updated_at=now() WHERE id=?", actionRecordId);
         jdbc.update("INSERT INTO action_audit_event (action_record_id, event_type, actor, detail) VALUES (?, 'APPROVAL_REQUESTED', ?, CAST(? AS jsonb))",
                 actionRecordId, requestedBy, "{\"approvalId\":\""+id+"\"}");
