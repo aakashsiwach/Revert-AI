@@ -34,4 +34,36 @@ class JdbcActionAuditQueryTest {
         assertTrue(records.auditForActor(id, "bob").isEmpty());
         assertTrue(records.auditForActor(UUID.randomUUID(), "alice").isEmpty());
     }
+    @Test void recoveryOutcomeIsDurableAndAddsAnAuditEvent() {
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO action_record
+                  (id, action_definition_id, action_definition_version, actor, target, idempotency_key,
+                   risk_level, reversibility, status)
+                VALUES (?, 'test.recovery', '1', 'alice', 'resource', ?, 'LOW', 'REVERSIBLE', 'SUCCEEDED')
+                """, id, "recovery-" + id);
+
+        records.recordRecoveryOutcome(id, new ActionRecordStore.RecoveryOutcome(true, true,
+                "exact restore verified", java.time.Instant.now()));
+
+        var recovered = records.recoveryOutcome(id);
+        assertNotNull(recovered);
+        assertTrue(recovered.completed());
+        assertTrue(recovered.exactRestore());
+        assertEquals("exact restore verified", recovered.message());
+        assertTrue(records.auditForActor(id, "alice").stream()
+                .anyMatch(event -> event.eventType().equals("RECOVERY_COMPLETED")));
+    }
+
+    @Test void recoveryOutcomeIsAbsentUntilRecoveryWasAttempted() {
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO action_record
+                  (id, action_definition_id, action_definition_version, actor, target, idempotency_key,
+                   risk_level, reversibility, status)
+                VALUES (?, 'test.no-recovery', '1', 'alice', 'resource', ?, 'LOW', 'REVERSIBLE', 'SUCCEEDED')
+                """, id, "no-recovery-" + id);
+        assertNull(records.recoveryOutcome(id));
+    }
+
 }
