@@ -38,4 +38,23 @@ class ActionAuditControllerTest {
         assertEquals(404, response.getStatusCode().value());
         assertNull(response.getBody());
     }
+    @Test void integrityEndpointIsOwnerScopedAndReturnsOnlyVerificationMetadata() {
+        ActionRecordStore store = mock(ActionRecordStore.class);
+        ai.revert.persistence.AuditIntegrityService integrity = mock(ai.revert.persistence.AuditIntegrityService.class);
+        var controller = new ActionAuditController(store);
+        controller.setIntegrityService(integrity);
+        UUID id = UUID.randomUUID();
+        when(store.findForActor(id, "alice")).thenReturn(new ActionRecordStore.ActionRecordView(
+                id, "demo.action", "alice", "target", ai.revert.core.model.ActionStatus.SUCCEEDED,
+                "LOW", "REVERSIBLE", Instant.now(), "done"));
+        when(integrity.verify(id)).thenReturn(new ai.revert.persistence.AuditIntegrityService.Verification(true, 5, "Hash chain verified"));
+
+        var response = controller.verifyIntegrity(id, UsernamePasswordAuthenticationToken.authenticated("alice", "n/a", List.of()));
+
+        assertEquals(200, response.getStatusCode().value());
+        assertTrue(response.getBody().verified());
+        assertEquals(5, response.getBody().verifiedEventCount());
+        verify(integrity).verify(id);
+    }
+
 }
