@@ -24,5 +24,12 @@ public class RecoveryController {
                 body.target(), body.idempotencyKey(), body.payload());
         return ResponseEntity.ok(recoveryService.recover(request));
     }
+
+    @GetMapping("/{recordId}/recovery")
+    public ResponseEntity<RecoveryService.RecoveryOutcome> recoveryStatus(@PathVariable UUID recordId, Authentication authentication) {
+        RecoveryService.RecoveryOutcome outcome = recoveryService.recoveryStatus(recordId, authentication.getName());
+        return outcome == null ? ResponseEntity.notFound().build() : ResponseEntity.ok(outcome);
+    }
+
     public record RecoveryRequest(UUID requestId, String actionDefinitionId, String target, String idempotencyKey, Map<String, Object> payload) {}
 }
