@@ -149,7 +149,7 @@ The connector captures the prior value, updates only the matching row with a par
 
 ## Security notes
 
-The starter uses configured HTTP Basic authentication and derives action/approver identity from the authenticated principal. The action API user is single-user by default; an optional separate in-memory `ROLE_APPROVER` account can be configured to make approvals usable. This is not tenant-aware account management. Use OAuth/OIDC, role-based approval policy, secret management, TLS, and a security review before production exposure.
+The starter uses configured HTTP Basic authentication and derives action/approver identity from the authenticated principal. The action API user is single-user by default; an optional separate in-memory `ROLE_APPROVER` account can be configured to make approvals usable. The requester account can call action endpoints; only the separate approver account can decide approval requests. This is not tenant-aware account management. Use OAuth/OIDC, role-based approval policy, secret management, TLS, and a security review before production exposure.
 
 ## Read an action receipt
 
