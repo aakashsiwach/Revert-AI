@@ -1,0 +1,53 @@
+package ai.revert.connectors.postgres;
+
+import ai.revert.core.ActionExecutionService;
+import ai.revert.core.ActionRegistry;
+import ai.revert.core.RecoveryService;
+import ai.revert.core.model.ActionRequest;
+import ai.revert.persistence.ActionRecordStore;
+import ai.revert.policy.ConservativePolicyEngine;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
+import java.util.Map;
+import java.util.UUID;
+import static org.junit.jupiter.api.Assertions.*;
+
+@SpringBootTest
+@Transactional
+class PostgresRecoveryLifecycleIntegrationTest {
+    @Autowired JdbcTemplate jdbc;
+    @Autowired ActionRegistry registry;
+    @Autowired ActionRecordStore records;
+
+    @Test
+    void registeredPostgresActionExecutesPreviewsRecoversAndPersistsVerifiedHistory() {
+        UUID itemId = UUID.randomUUID();
+        UUID requestId = UUID.randomUUID();
+        jdbc.update("INSERT INTO revert_ai_demo_item(id, value) VALUES (?, ?)", itemId, "original");
+        ActionRequest request = new ActionRequest(requestId, PostgresDemoRecordHandler.ACTION_ID, "integration-user",
+                "demo-item:" + itemId, "integration-" + requestId, Map.of("itemId", itemId.toString(), "value", "changed"));
+        ActionExecutionService executions = new ActionExecutionService(registry, new ConservativePolicyEngine(), records);
+        RecoveryService recovery = new RecoveryService(registry, executions, records);
+
+        var executed = executions.execute(request);
+        var preview = recovery.preview(request);
+        var recovered = recovery.recover(request);
+        var status = recovery.recoveryStatus(requestId, "integration-user");
+        var attempts = recovery.recoveryAttempts(requestId, "integration-user");
+        String current = jdbc.queryForObject("SELECT value FROM revert_ai_demo_item WHERE id=?", String.class, itemId);
+
+        assertEquals("SUCCEEDED", executed.status().name());
+        assertTrue(preview.eligible());
+        assertTrue(recovered.completed());
+        assertTrue(recovered.exactRestore());
+        assertTrue(recovered.verified());
+        assertNotNull(status);
+        assertTrue(status.verified());
+        assertEquals(1, attempts.size());
+        assertTrue(attempts.get(0).verified());
+        assertEquals("original", current);
+    }
+}
