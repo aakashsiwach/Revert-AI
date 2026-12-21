@@ -47,12 +47,13 @@ public class AuditIntegrityService {
                 JsonNode payload = mapper.readTree(event.hashPayload());
                 if (!payload.isArray() || payload.size() != 5)
                     return new Verification(false, verifiedCount, "Audit hash payload has an invalid structure");
-                String canonicalDetail = mapper.writeValueAsString(mapper.readTree(event.detailText()));
+                JsonNode payloadDetail = mapper.readTree(payload.get(3).asText());
+                JsonNode storedDetail = mapper.readTree(event.detailText());
                 String occurredAt = event.occurredAt().toString();
                 if (!payload.get(0).asText().equals(event.actionRecordId().toString())
                         || !payload.get(1).asText().equals(event.eventType())
                         || !payload.get(2).asText().equals(event.actor() == null ? "" : event.actor())
-                        || !payload.get(3).asText().equals(canonicalDetail)
+                        || !payloadDetail.equals(storedDetail)
                         || !payload.get(4).asText().equals(occurredAt))
                     return new Verification(false, verifiedCount, "Audit event fields do not match the signed hash payload");
                 if (!event.previousHash().equals(previousHash))
