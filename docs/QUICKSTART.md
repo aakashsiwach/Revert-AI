@@ -106,6 +106,35 @@ curl -u "$REVERT_AI_API_USERNAME:$REVERT_AI_API_PASSWORD" \
 
 Each entry includes attempt ID, completion, exact-restore flag, verification flag, result message, and timestamp. Attempt rows are append-only; the current recovery outcome endpoint reports the latest result.
 
+## Guarded PostgreSQL demo mutation
+
+The second sample connector is intentionally restricted to the dedicated `revert_ai_demo_item` table; it does not accept arbitrary SQL or table names. Insert a demo row (replace the UUID with one you generate):
+
+```sql
+INSERT INTO revert_ai_demo_item (id, value)
+VALUES ('11111111-1111-4111-8111-111111111111', 'initial');
+```
+
+Then execute a guarded update through the same action API:
+
+```bash
+curl -u "$REVERT_AI_API_USERNAME:$REVERT_AI_API_PASSWORD" \
+  -X POST http://localhost:8080/api/v1/actions/execute \
+  -H "Content-Type: application/json" \
+  -d '{
+    "requestId": "22222222-2222-4222-8222-222222222222",
+    "actionDefinitionId": "postgres.demo.record.update",
+    "target": "demo-item:11111111-1111-4111-8111-111111111111",
+    "idempotencyKey": "demo-item-update-v1",
+    "payload": {
+      "itemId": "11111111-1111-4111-8111-111111111111",
+      "value": "updated by agent"
+    }
+  }'
+```
+
+The connector captures the prior value, updates only the matching row with a parameterized query, checks the current value before recovery, and verifies that recovery restored the captured value. If a human or another process edits the row after the action, the conflict check refuses to overwrite that newer value.
+
 ## Security notes
 
 The starter uses configured HTTP Basic authentication and derives action/approver identity from the authenticated principal. This is a single-user starter configuration. Use OAuth/OIDC, role-based approval policy, secret management, TLS, and a security review before production exposure.
