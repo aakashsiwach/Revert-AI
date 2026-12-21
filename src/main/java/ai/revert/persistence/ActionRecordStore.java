@@ -11,10 +11,12 @@ public interface ActionRecordStore {
     void markExecuting(UUID requestId);
     ActionStatus status(UUID requestId);
     ActionRecordView findForActor(UUID recordId, String actor);
+    java.util.List<AuditEventView> auditForActor(UUID recordId, String actor);
     record RecordCreation(UUID id, boolean created) {}
     record ActionRecordView(UUID id, String actionDefinitionId, String actor, String target,
                             ActionStatus status, String riskLevel, String reversibility,
                             Instant createdAt, String outcomeMessage) {}
+    record AuditEventView(long id, String eventType, String actor, String detailJson, Instant occurredAt) {}
     void recordBeforeStateReference(UUID requestId, String reference);
     void recordOutcome(UUID requestId, ExecutionOutcome outcome);
     ExecutionOutcome outcome(UUID requestId);
