@@ -74,6 +74,7 @@ public class ActionExecutionService {
         if (recordStore != null) {
             ActionRecordStore.RecordCreation creation = recordStore.create(request, definition);
             recordId = creation.id();
+            recordIds.put(request.requestId(), recordId);
             existingRecord = !creation.created();
             if (existingRecord) {
                 ExecutionOutcome persisted = recordStore.outcome(recordId);
