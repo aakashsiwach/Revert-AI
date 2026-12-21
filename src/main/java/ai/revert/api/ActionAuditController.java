@@ -31,7 +31,7 @@ public class ActionAuditController {
                 .toList());
     }
 
-    @GetMapping(\"/{recordId}/audit/integrity\")
+    @GetMapping("/{recordId}/audit/integrity")
     public ResponseEntity<AuditIntegrityService.Verification> verifyIntegrity(@PathVariable UUID recordId, Authentication authentication) {
         if (records.findForActor(recordId, authentication.getName()) == null) return ResponseEntity.notFound().build();
         return ResponseEntity.ok(integrityService.verify(recordId));
