@@ -220,6 +220,15 @@ public class JdbcActionRecordStore implements ActionRecordStore {
     }
 
     @Override @Transactional
+    public boolean renewRecovery(UUID recordId, UUID lockToken, java.time.Duration lease) {
+        return jdbc.update("""
+                UPDATE action_recovery_lock
+                SET lease_until = now() + (? * interval '1 second'), updated_at = now()
+                WHERE action_record_id = ? AND lock_token = ? AND lease_until > now()
+                """, lease.toSeconds(), recordId, lockToken) == 1;
+    }
+
+    @Override @Transactional
     public void releaseRecovery(UUID recordId, UUID lockToken) {
         jdbc.update("DELETE FROM action_recovery_lock WHERE action_record_id=? AND lock_token=?", recordId, lockToken);
     }
