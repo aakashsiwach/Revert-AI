@@ -37,8 +37,8 @@ export REVERT_AI_DB_PASSWORD="<strong-local-database-password>"
 For deployments using an identity provider, configure issuer and audience instead of HTTP Basic credentials. The issuer must publish standard OIDC discovery/JWKS metadata; tokens must contain a `roles` claim (`API`, `APPROVER`) or recognized `groups` claim. The JWT subject is the actor identity.
 
 ```bash
-export REVERT_AI_JWT_ISSUER_URI=\"https://id.example.com/issuer\"
-export REVERT_AI_JWT_AUDIENCE=\"revert-ai-api\"
+export REVERT_AI_JWT_ISSUER_URI="https://id.example.com/issuer"
+export REVERT_AI_JWT_AUDIENCE="revert-ai-api"
 ```
 
 The resource server validates signature, issuer, standard token time claims, and audience. Role mapping and user lifecycle remain owned by your identity provider. JWT authentication does not currently provide tenant isolation in the database model; do not use a shared multi-customer deployment until tenant IDs are enforced end-to-end.
