@@ -10,6 +10,10 @@ import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.nio.charset.StandardCharsets;
+import java.sql.Timestamp;
 
 /** PostgreSQL-backed lifecycle store using Flyway schema and request-content idempotency checks. */
 @Repository
@@ -256,8 +260,29 @@ public class JdbcActionRecordStore implements ActionRecordStore {
 
     @Override @Transactional
     public void appendAudit(UUID requestId, String eventType, String actor, String detailJson) {
-        jdbc.update("INSERT INTO action_audit_event (action_record_id, event_type, actor, detail) VALUES (?, ?, ?, CAST(? AS jsonb))",
-                requestId, eventType, actor, detailJson == null ? "{}" : detailJson);
+        try {
+            jdbc.query("SELECT id FROM action_record WHERE id=? FOR UPDATE",
+                    (rs, row) -> rs.getObject("id", UUID.class), requestId);
+            var previous = jdbc.query("SELECT event_hash FROM action_audit_event WHERE action_record_id=? AND event_hash IS NOT NULL ORDER BY id DESC LIMIT 1",
+                    (rs, row) -> rs.getString("event_hash"), requestId);
+            String previousHash = previous.isEmpty() ? "0".repeat(64) : previous.get(0);
+            String actorValue = actor == null ? "" : actor;
+            String detail = detailJson == null ? "{}" : detailJson;
+            String canonicalDetail = objectMapper.writeValueAsString(objectMapper.readTree(detail));
+            Instant occurredAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
+            String hashPayload = objectMapper.writeValueAsString(java.util.List.of(
+                    requestId.toString(), eventType, actorValue, canonicalDetail, occurredAt.toString()));
+            String eventHash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest((previousHash + hashPayload).getBytes(StandardCharsets.UTF_8)));
+            jdbc.update("""
+                    INSERT INTO action_audit_event
+                        (action_record_id, event_type, actor, detail, occurred_at, previous_hash, event_hash, hash_payload)
+                    VALUES (?, ?, ?, CAST(? AS jsonb), ?, ?, ?, ?)
+                    """, requestId, eventType, actorValue, canonicalDetail, Timestamp.from(occurredAt),
+                    previousHash, eventHash, hashPayload);
+        } catch (Exception exception) {
+            throw new IllegalStateException("Audit event hash-chain persistence failed", exception);
+        }
     }
     private String fingerprint(ActionRequest request) {
         try {
