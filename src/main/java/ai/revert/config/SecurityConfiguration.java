@@ -40,6 +40,8 @@ public class SecurityConfiguration {
         return http.csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/v1/health", "/actuator/health").permitAll()
+                        .requestMatchers("/api/v1/approvals/**").hasRole("APPROVER")
+                        .requestMatchers("/api/v1/actions/**").hasRole("API")
                         .anyRequest().authenticated())
                 .httpBasic(Customizer.withDefaults())
                 .build();
