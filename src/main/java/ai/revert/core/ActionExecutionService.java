@@ -93,64 +93,76 @@ public class ActionExecutionService {
             }
         }
         recordIds.put(request.requestId(), recordId);
-        if (!approvedResume && approvalService != null)
-            approvedResume = approvalService.latestStatus(recordId) == ApprovalStatus.APPROVED;
-
-        PolicyEngine.PolicyResult decision = policy.evaluate(definition, request);
-        if (decision.decision() == PolicyDecision.DENY) {
-            if (recordStore != null) recordStore.recordPolicy(recordId, decision.decision(), decision.reason(), ActionStatus.FAILED);
-            return persistAndSave(recordId, request.requestId(), scope,
-                    new ExecutionOutcome(ActionStatus.FAILED, "Policy denied: " + decision.reason(), Map.of(), null));
+        UUID executionToken = UUID.randomUUID();
+        boolean executionLease = false;
+        if (recordStore != null) {
+            executionLease = recordStore.claimExecution(recordId, executionToken, Duration.ofMinutes(30));
+            if (!executionLease)
+                return new ExecutionOutcome(ActionStatus.UNKNOWN_OUTCOME,
+                        "Another worker is executing this action; check its receipt before retrying", Map.of(), null);
         }
-        if (decision.decision() == PolicyDecision.REQUIRE_APPROVAL && !approvedResume) {
-            if (recordStore != null) recordStore.recordPolicy(recordId, decision.decision(), decision.reason(), ActionStatus.APPROVAL_PENDING);
-            if (approvalService == null)
+        try {
+            if (!approvedResume && approvalService != null)
+                approvedResume = approvalService.latestStatus(recordId) == ApprovalStatus.APPROVED;
+    
+            PolicyEngine.PolicyResult decision = policy.evaluate(definition, request);
+            if (decision.decision() == PolicyDecision.DENY) {
+                if (recordStore != null) recordStore.recordPolicy(recordId, decision.decision(), decision.reason(), ActionStatus.FAILED);
                 return persistAndSave(recordId, request.requestId(), scope,
-                        new ExecutionOutcome(ActionStatus.FAILED, "Approval required but approval service is unavailable", Map.of(), null));
-            ApprovalStatus latest = approvalService.latestStatus(recordId);
-            if (latest == ApprovalStatus.REJECTED || latest == ApprovalStatus.EXPIRED)
+                        new ExecutionOutcome(ActionStatus.FAILED, "Policy denied: " + decision.reason(), Map.of(), null));
+            }
+            if (decision.decision() == PolicyDecision.REQUIRE_APPROVAL && !approvedResume) {
+                if (recordStore != null) recordStore.recordPolicy(recordId, decision.decision(), decision.reason(), ActionStatus.APPROVAL_PENDING);
+                if (approvalService == null)
+                    return persistAndSave(recordId, request.requestId(), scope,
+                            new ExecutionOutcome(ActionStatus.FAILED, "Approval required but approval service is unavailable", Map.of(), null));
+                ApprovalStatus latest = approvalService.latestStatus(recordId);
+                if (latest == ApprovalStatus.REJECTED || latest == ApprovalStatus.EXPIRED)
+                    return persistAndSave(recordId, request.requestId(), scope,
+                            new ExecutionOutcome(ActionStatus.FAILED, "Human approval was " + latest.name().toLowerCase(), Map.of(), null));
+                var approval = approvalService.pending(recordId);
+                if (approval == null) approval = approvalService.create(recordId, request.actor(), Duration.ofHours(24));
                 return persistAndSave(recordId, request.requestId(), scope,
-                        new ExecutionOutcome(ActionStatus.FAILED, "Human approval was " + latest.name().toLowerCase(), Map.of(), null));
-            var approval = approvalService.pending(recordId);
-            if (approval == null) approval = approvalService.create(recordId, request.actor(), Duration.ofHours(24));
-            return persistAndSave(recordId, request.requestId(), scope,
-                    new ExecutionOutcome(ActionStatus.APPROVAL_PENDING, "Waiting for human approval",
-                            Map.of("approvalId", approval.id().toString(), "approvalExpiresAt", approval.expiresAt().toString()), null));
-        }
-        if (approvedResume && decision.decision() == PolicyDecision.REQUIRE_APPROVAL)
-            decision = new PolicyEngine.PolicyResult(PolicyDecision.ALLOW, "Human approval recorded");
-
-        if (recordStore != null) recordStore.recordPolicy(recordId, decision.decision(), decision.reason(), ActionStatus.POLICY_CHECKED);
-        ActionHandler handler = registry.handler(definition.id());
-        if (definition.beforeStateRequired()) {
-            try {
-                Object snapshot;
-                if (existingRecord && existingStatus == ActionStatus.CAPTURED && beforeStateStore != null) {
-                    snapshot = beforeStateStore.load(recordId.toString());
-                } else {
-                    snapshot = handler.captureBeforeState(request);
-                    if (snapshot == null) return persistAndSave(recordId, request.requestId(), scope,
-                            new ExecutionOutcome(ActionStatus.FAILED, "Required before-state capture returned null; action not executed", Map.of(), null));
-                    if (beforeStateStore != null) {
-                        String reference = beforeStateStore.save(recordId, snapshot);
-                        snapshotReferences.put(request.requestId(), reference);
-                        if (recordStore != null) recordStore.recordBeforeStateReference(recordId, reference);
+                        new ExecutionOutcome(ActionStatus.APPROVAL_PENDING, "Waiting for human approval",
+                                Map.of("approvalId", approval.id().toString(), "approvalExpiresAt", approval.expiresAt().toString()), null));
+            }
+            if (approvedResume && decision.decision() == PolicyDecision.REQUIRE_APPROVAL)
+                decision = new PolicyEngine.PolicyResult(PolicyDecision.ALLOW, "Human approval recorded");
+    
+            if (recordStore != null) recordStore.recordPolicy(recordId, decision.decision(), decision.reason(), ActionStatus.POLICY_CHECKED);
+            ActionHandler handler = registry.handler(definition.id());
+            if (definition.beforeStateRequired()) {
+                try {
+                    Object snapshot;
+                    if (existingRecord && existingStatus == ActionStatus.CAPTURED && beforeStateStore != null) {
+                        snapshot = beforeStateStore.load(recordId.toString());
+                    } else {
+                        snapshot = handler.captureBeforeState(request);
+                        if (snapshot == null) return persistAndSave(recordId, request.requestId(), scope,
+                                new ExecutionOutcome(ActionStatus.FAILED, "Required before-state capture returned null; action not executed", Map.of(), null));
+                        if (beforeStateStore != null) {
+                            String reference = beforeStateStore.save(recordId, snapshot);
+                            snapshotReferences.put(request.requestId(), reference);
+                            if (recordStore != null) recordStore.recordBeforeStateReference(recordId, reference);
+                        }
                     }
+                    capturedStates.put(request.requestId(), snapshot);
+                } catch (RuntimeException exception) {
+                    return persistAndSave(recordId, request.requestId(), scope,
+                            new ExecutionOutcome(ActionStatus.FAILED, "Before-state capture/storage failed; action not executed. " + exception.getClass().getSimpleName(), Map.of(), null));
                 }
-                capturedStates.put(request.requestId(), snapshot);
+            }
+            if (recordStore != null) recordStore.markExecuting(recordId);
+            try {
+                ExecutionOutcome result = handler.execute(request);
+                return persistAndSave(recordId, request.requestId(), scope, result);
             } catch (RuntimeException exception) {
                 return persistAndSave(recordId, request.requestId(), scope,
-                        new ExecutionOutcome(ActionStatus.FAILED, "Before-state capture/storage failed; action not executed. " + exception.getClass().getSimpleName(), Map.of(), null));
+                        new ExecutionOutcome(ActionStatus.UNKNOWN_OUTCOME,
+                                "Handler threw; external effect may have occurred. Reconcile before retry. " + exception.getClass().getSimpleName(), Map.of(), null));
             }
-        }
-        if (recordStore != null) recordStore.markExecuting(recordId);
-        try {
-            ExecutionOutcome result = handler.execute(request);
-            return persistAndSave(recordId, request.requestId(), scope, result);
-        } catch (RuntimeException exception) {
-            return persistAndSave(recordId, request.requestId(), scope,
-                    new ExecutionOutcome(ActionStatus.UNKNOWN_OUTCOME,
-                            "Handler threw; external effect may have occurred. Reconcile before retry. " + exception.getClass().getSimpleName(), Map.of(), null));
+        } finally {
+            if (executionLease) recordStore.releaseExecution(recordId, executionToken);
         }
     }
 
