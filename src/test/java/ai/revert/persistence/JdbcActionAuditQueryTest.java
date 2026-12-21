@@ -112,4 +112,23 @@ class JdbcActionAuditQueryTest {
         assertTrue(records.claimRecovery(id, second, java.time.Duration.ofMinutes(5)));
     }
 
+    @Test void executionLeasePreventsDuplicateMutationWorkers() {
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO action_record
+                  (id, action_definition_id, action_definition_version, actor, target, idempotency_key,
+                   risk_level, reversibility, status)
+                VALUES (?, 'test.execution-lock', '1', 'alice', 'resource', ?, 'LOW', 'REVERSIBLE', 'CREATED')
+                """, id, "execution-lock-" + id);
+        UUID first = UUID.randomUUID();
+        UUID second = UUID.randomUUID();
+
+        assertTrue(records.claimExecution(id, first, java.time.Duration.ofMinutes(5)));
+        assertFalse(records.claimExecution(id, second, java.time.Duration.ofMinutes(5)));
+        records.releaseExecution(id, second);
+        assertFalse(records.claimExecution(id, second, java.time.Duration.ofMinutes(5)));
+        records.releaseExecution(id, first);
+        assertTrue(records.claimExecution(id, second, java.time.Duration.ofMinutes(5)));
+    }
+
 }
