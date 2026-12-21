@@ -21,7 +21,16 @@ public class SecurityConfiguration {
         String password = environment.getProperty("REVERT_AI_API_PASSWORD");
         if (username == null || username.isBlank() || password == null || password.length() < 16)
             throw new IllegalStateException("Set REVERT_AI_API_USERNAME and REVERT_AI_API_PASSWORD (minimum 16 characters)");
-        return new InMemoryUserDetailsManager(User.withUsername(username).password(encoder.encode(password)).roles("API").build());
+        var apiUser = User.withUsername(username).password(encoder.encode(password)).roles("API").build();
+        String approverUsername = environment.getProperty("REVERT_AI_APPROVER_USERNAME");
+        String approverPassword = environment.getProperty("REVERT_AI_APPROVER_PASSWORD");
+        if ((approverUsername == null || approverUsername.isBlank()) && (approverPassword == null || approverPassword.isBlank()))
+            return new InMemoryUserDetailsManager(apiUser);
+        if (approverUsername == null || approverUsername.isBlank() || approverPassword == null || approverPassword.length() < 16)
+            throw new IllegalStateException("Configure both REVERT_AI_APPROVER_USERNAME and REVERT_AI_APPROVER_PASSWORD (minimum 16 characters)");
+        if (username.equals(approverUsername)) throw new IllegalStateException("API requester and approver accounts must be distinct");
+        var approver = User.withUsername(approverUsername).password(encoder.encode(approverPassword)).roles("APPROVER").build();
+        return new InMemoryUserDetailsManager(apiUser, approver);
     }
 
     @Bean public PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(); }
