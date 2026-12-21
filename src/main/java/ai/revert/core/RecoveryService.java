@@ -34,6 +34,15 @@ public class RecoveryService {
     public synchronized RecoveryOutcome recover(ActionRequest originalRequest) {
         RecoveryOutcome prior = recoveryOutcomes.get(originalRequest.requestId());
         if (prior != null) return prior;
+        UUID knownRecordId = executions.recordId(originalRequest.requestId());
+        if (recordStore != null) {
+            ActionRecordStore.RecoveryOutcome persisted = recordStore.recoveryOutcome(knownRecordId);
+            if (persisted != null) {
+                RecoveryOutcome restored = new RecoveryOutcome(persisted.completed(), persisted.exactRestore(), persisted.message());
+                recoveryOutcomes.put(originalRequest.requestId(), restored);
+                return restored;
+            }
+        }
         ActionDefinition definition = registry.definition(originalRequest.actionDefinitionId());
         if (definition == null) return save(originalRequest.requestId(), new RecoveryOutcome(false, false, "Action is not registered"));
         UUID recordId = executions.recordId(originalRequest.requestId());
@@ -73,7 +82,14 @@ public class RecoveryService {
 
     private RecoveryOutcome save(UUID id, RecoveryOutcome outcome) {
         recoveryOutcomes.putIfAbsent(id, outcome);
-        return recoveryOutcomes.get(id);
+        RecoveryOutcome canonical = recoveryOutcomes.get(id);
+        if (recordStore != null) {
+            UUID recordId = executions.recordId(id);
+            recordStore.recordRecoveryOutcome(recordId,
+                    new ActionRecordStore.RecoveryOutcome(canonical.completed(), canonical.exactRestore(),
+                            canonical.message(), java.time.Instant.now()));
+        }
+        return canonical;
     }
 
     public record RecoveryOutcome(boolean completed, boolean exactRestore, String message) {}
