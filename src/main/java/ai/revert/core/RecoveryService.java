@@ -122,7 +122,7 @@ public class RecoveryService {
             UUID recordId = executions.recordId(id);
             recordStore.recordRecoveryOutcome(recordId, new ActionRecordStore.RecoveryOutcome(
                     outcome.completed(), outcome.exactRestore(), outcome.verified(), outcome.message(), java.time.Instant.now()));
-            recordStore.recordRecoveryAttempt(recordId, outcome);
+            recordStore.recordRecoveryAttempt(recordId, new ActionRecordStore.RecoveryOutcome(\n                    outcome.completed(), outcome.exactRestore(), outcome.verified(), outcome.message(), java.time.Instant.now()));
         }
         return outcome;
     }
