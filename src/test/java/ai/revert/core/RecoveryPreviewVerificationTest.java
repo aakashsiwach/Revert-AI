@@ -140,6 +140,7 @@ class RecoveryPreviewVerificationTest {
         when(records.findForActor(request.requestId(), "owner")).thenReturn(
                 new ActionRecordStore.ActionRecordView(request.requestId(), "demo.recovery", "owner", "target",
                         ActionStatus.SUCCEEDED, "LOW", "REVERSIBLE", java.time.Instant.now(), "executed"));
+        when(records.requestMatches(request.requestId(), request)).thenReturn(true);
         when(records.claimRecovery(eq(request.requestId()), any(), any())).thenReturn(false);
 
         RecoveryService.RecoveryOutcome outcome = new RecoveryService(registry, executions, records).recover(request);
