@@ -7,6 +7,8 @@ import org.junit.jupiter.api.Test;
 import java.util.Map;
 import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import ai.revert.persistence.ActionRecordStore;
 
 class RecoveryServiceTest {
     @Test void recoveryRunsOnlyAfterSuccessWithRegisteredHandlerAndSnapshot() {
@@ -48,4 +50,54 @@ class RecoveryServiceTest {
         executions.execute(request);
         assertFalse(new RecoveryService(registry, executions).recover(request).completed());
     }
+    @Test void durableRecoveryRejectsActorWithoutOwnedOriginalReceipt() {
+        ActionRegistry registry = new ActionRegistry();
+        var definition = new ActionDefinition("demo.owner-check", "1", "owner check", RiskLevel.LOW, Reversibility.REVERSIBLE, false, false);
+        registry.register(definition, new ActionHandler() {
+            public String actionDefinitionId() { return "demo.owner-check"; }
+            public Object captureBeforeState(ActionRequest request) { return null; }
+            public ExecutionOutcome execute(ActionRequest request) { return new ExecutionOutcome(ActionStatus.SUCCEEDED, "done", Map.of(), null); }
+        }, new RecoveryHandler() {
+            public String actionDefinitionId() { return "demo.owner-check"; }
+            public RecoveryResult recover(ActionRequest request, Object state) { fail("unauthorized recovery must not execute"); return null; }
+        });
+        var executions = new ActionExecutionService(registry, new ConservativePolicyEngine());
+        var request = new ActionRequest(UUID.randomUUID(), "demo.owner-check", "attacker", "target", "owner-key", Map.of());
+        executions.execute(request);
+        ActionRecordStore records = mock(ActionRecordStore.class);
+        when(records.findForActor(request.requestId(), "attacker")).thenReturn(null);
+
+        var result = new RecoveryService(registry, executions, records).recover(request);
+
+        assertFalse(result.completed());
+        assertTrue(result.message().contains("not owned"));
+        verify(records).findForActor(request.requestId(), "attacker");
+    }
+
+    @Test void durableRecoveryRejectsMismatchedTargetReceipt() {
+        ActionRegistry registry = new ActionRegistry();
+        var definition = new ActionDefinition("demo.target-check", "1", "target check", RiskLevel.LOW, Reversibility.REVERSIBLE, false, false);
+        registry.register(definition, new ActionHandler() {
+            public String actionDefinitionId() { return "demo.target-check"; }
+            public Object captureBeforeState(ActionRequest request) { return null; }
+            public ExecutionOutcome execute(ActionRequest request) { return new ExecutionOutcome(ActionStatus.SUCCEEDED, "done", Map.of(), null); }
+        }, new RecoveryHandler() {
+            public String actionDefinitionId() { return "demo.target-check"; }
+            public RecoveryResult recover(ActionRequest request, Object state) { fail("mismatched target must not recover"); return null; }
+        });
+        var executions = new ActionExecutionService(registry, new ConservativePolicyEngine());
+        var original = new ActionRequest(UUID.randomUUID(), "demo.target-check", "owner", "original-target", "target-key", Map.of());
+        executions.execute(original);
+        ActionRecordStore records = mock(ActionRecordStore.class);
+        when(records.findForActor(original.requestId(), "owner")).thenReturn(
+                new ActionRecordStore.ActionRecordView(original.requestId(), definition.id(), "owner", "original-target",
+                        ActionStatus.SUCCEEDED, "LOW", "REVERSIBLE", java.time.Instant.now(), "done"));
+        var forged = new ActionRequest(original.requestId(), definition.id(), "owner", "different-target", "target-key", Map.of());
+
+        var result = new RecoveryService(registry, executions, records).recover(forged);
+
+        assertFalse(result.completed());
+        assertTrue(result.message().contains("does not match"));
+    }
+
 }
