@@ -33,6 +33,14 @@ class PostgresRecoveryLifecycleIntegrationTest {
         RecoveryService recovery = new RecoveryService(registry, executions, records);
 
         var executed = executions.execute(request);
+        UUID duplicateRequestId = UUID.randomUUID();
+        var duplicate = new ActionRequest(duplicateRequestId, request.actionDefinitionId(), request.actor(), request.target(),
+                request.idempotencyKey(), request.payload());
+        assertEquals(executed.status(), executions.execute(duplicate).status());
+        assertEquals(requestId, executions.recordId(duplicateRequestId), "duplicate key maps to canonical receipt");
+        var reusedKeyWithChangedPayload = new ActionRequest(UUID.randomUUID(), request.actionDefinitionId(), request.actor(),
+                request.target(), request.idempotencyKey(), Map.of("itemId", itemId.toString(), "value", "different"));
+        assertThrows(IllegalStateException.class, () -> executions.execute(reusedKeyWithChangedPayload));
         assertTrue(records.requestMatches(requestId, request));
         var forged = new ActionRequest(requestId, request.actionDefinitionId(), request.actor(), request.target(),
                 request.idempotencyKey(), Map.of("itemId", itemId.toString(), "value", "different"));
