@@ -146,4 +146,27 @@ class JdbcActionAuditQueryTest {
         assertEquals(ai.revert.core.model.ActionStatus.SUCCEEDED, records.status(id));
     }
 
+    @Test void recoveryResultAndAttemptAreWrittenTogetherThroughStoreContract() {
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO action_record
+                  (id, action_definition_id, action_definition_version, actor, target, idempotency_key,
+                   risk_level, reversibility, status)
+                VALUES (?, 'test.recovery-result', '1', 'alice', 'resource', ?, 'LOW', 'REVERSIBLE', 'SUCCEEDED')
+                """, id, "recovery-result-" + id);
+        records.recordRecoveryResult(id, new ActionRecordStore.RecoveryOutcome(true, true, true,
+                "restored and checked", java.time.Instant.now()));
+
+        var latest = records.recoveryOutcome(id);
+        var attempts = records.recoveryAttemptsForActor(id, "alice");
+        var audit = records.auditForActor(id, "alice");
+
+        assertTrue(latest.completed());
+        assertTrue(latest.verified());
+        assertEquals(1, attempts.size());
+        assertTrue(attempts.get(0).verified());
+        assertTrue(audit.stream().anyMatch(event -> event.eventType().equals("RECOVERY_COMPLETED")));
+        assertTrue(audit.stream().anyMatch(event -> event.eventType().equals("RECOVERY_ATTEMPT_COMPLETED")));
+    }
+
 }
