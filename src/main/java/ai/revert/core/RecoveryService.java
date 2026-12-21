@@ -32,17 +32,6 @@ public class RecoveryService {
     }
 
     public synchronized RecoveryOutcome recover(ActionRequest originalRequest) {
-        RecoveryOutcome prior = recoveryOutcomes.get(originalRequest.requestId());
-        if (prior != null) return prior;
-        UUID knownRecordId = executions.recordId(originalRequest.requestId());
-        if (recordStore != null) {
-            ActionRecordStore.RecoveryOutcome persisted = recordStore.recoveryOutcome(knownRecordId);
-            if (persisted != null) {
-                RecoveryOutcome restored = new RecoveryOutcome(persisted.completed(), persisted.exactRestore(), persisted.message());
-                recoveryOutcomes.put(originalRequest.requestId(), restored);
-                return restored;
-            }
-        }
         ActionDefinition definition = registry.definition(originalRequest.actionDefinitionId());
         if (definition == null) return save(originalRequest.requestId(), new RecoveryOutcome(false, false, "Action is not registered"));
         UUID recordId = executions.recordId(originalRequest.requestId());
@@ -55,6 +44,16 @@ public class RecoveryService {
             if (!receipt.actionDefinitionId().equals(originalRequest.actionDefinitionId())
                     || !receipt.target().equals(originalRequest.target()))
                 return save(originalRequest.requestId(), new RecoveryOutcome(false, false, "Recovery request does not match the original action receipt"));
+        }
+        RecoveryOutcome prior = recoveryOutcomes.get(originalRequest.requestId());
+        if (prior != null) return prior;
+        if (recordStore != null) {
+            ActionRecordStore.RecoveryOutcome persisted = recordStore.recoveryOutcome(recordId);
+            if (persisted != null) {
+                RecoveryOutcome restored = new RecoveryOutcome(persisted.completed(), persisted.exactRestore(), persisted.message());
+                recoveryOutcomes.put(originalRequest.requestId(), restored);
+                return restored;
+            }
         }
         if (definition.reversibility() == Reversibility.IRREVERSIBLE || definition.reversibility() == Reversibility.UNKNOWN)
             return save(originalRequest.requestId(), new RecoveryOutcome(false, false, "Action is classified as non-reversible or unknown; no automatic recovery attempted"));
