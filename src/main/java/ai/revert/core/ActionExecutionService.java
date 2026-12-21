@@ -54,6 +54,12 @@ public class ActionExecutionService {
         ExecutionOutcome prior = idempotencyResults.get(scope);
         boolean approvedResume = false;
         if (prior != null) {
+            if (recordStore != null) {
+                // Even an in-memory idempotency hit must validate the durable request
+                // fingerprint and map duplicate request IDs to the canonical receipt.
+                recordId = recordStore.create(request, definition).id();
+                recordIds.put(request.requestId(), recordId);
+            }
             ApprovalStatus approval = approvalService == null ? null : approvalService.latestStatus(recordId);
             if (approval == ApprovalStatus.APPROVED) approvedResume = true;
             else if (approval == ApprovalStatus.REJECTED || approval == ApprovalStatus.EXPIRED)
