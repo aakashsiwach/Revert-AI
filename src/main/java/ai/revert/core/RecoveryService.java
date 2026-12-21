@@ -36,10 +36,20 @@ public class RecoveryService {
         if (prior != null) return prior;
         ActionDefinition definition = registry.definition(originalRequest.actionDefinitionId());
         if (definition == null) return save(originalRequest.requestId(), new RecoveryOutcome(false, false, "Action is not registered"));
+        UUID recordId = executions.recordId(originalRequest.requestId());
+        if (recordStore != null) {
+            // Recovery requests are reconstructed at the API boundary; never trust their
+            // actor/action/target without checking the durable original receipt.
+            ActionRecordStore.ActionRecordView receipt = recordStore.findForActor(recordId, originalRequest.actor());
+            if (receipt == null)
+                return save(originalRequest.requestId(), new RecoveryOutcome(false, false, "Original action is missing or is not owned by the authenticated actor"));
+            if (!receipt.actionDefinitionId().equals(originalRequest.actionDefinitionId())
+                    || !receipt.target().equals(originalRequest.target()))
+                return save(originalRequest.requestId(), new RecoveryOutcome(false, false, "Recovery request does not match the original action receipt"));
+        }
         if (definition.reversibility() == Reversibility.IRREVERSIBLE || definition.reversibility() == Reversibility.UNKNOWN)
             return save(originalRequest.requestId(), new RecoveryOutcome(false, false, "Action is classified as non-reversible or unknown; no automatic recovery attempted"));
         ExecutionOutcome execution = executions.outcome(originalRequest.requestId());
-        UUID recordId = executions.recordId(originalRequest.requestId());
         if (execution == null && recordStore != null) execution = recordStore.outcome(recordId);
         if (execution == null || (execution.status() != ActionStatus.SUCCEEDED && execution.status() != ActionStatus.PARTIAL))
             return save(originalRequest.requestId(), new RecoveryOutcome(false, false, "Recovery requires a known successful or partial original outcome"));
