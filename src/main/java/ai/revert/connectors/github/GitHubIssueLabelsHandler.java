@@ -18,8 +18,13 @@ public class GitHubIssueLabelsHandler implements ActionHandler, RecoveryHandler 
     private final RestClient client;
     private final String token;
     public GitHubIssueLabelsHandler(String token) {
+        this(token, RestClient.builder());
+    }
+
+    /** Builder injection enables deterministic connector tests against a mock HTTP server. */
+    public GitHubIssueLabelsHandler(String token, RestClient.Builder builder) {
         this.token = token;
-        this.client = RestClient.builder().baseUrl("https://api.github.com")
+        this.client = builder.baseUrl("https://api.github.com")
                 .defaultHeader("Accept", "application/vnd.github+json")
                 .defaultHeader("X-GitHub-Api-Version", "2022-11-28")
                 .defaultHeader("Authorization", "Bearer " + (token == null ? "" : token)).build();
