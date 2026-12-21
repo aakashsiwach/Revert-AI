@@ -11,6 +11,7 @@ public interface ActionRecordStore {
     void markExecuting(UUID requestId);
     ActionStatus status(UUID requestId);
     ActionRecordView findForActor(UUID recordId, String actor);
+    boolean requestMatches(UUID recordId, ActionRequest request);
     java.util.List<AuditEventView> auditForActor(UUID recordId, String actor);
     record RecordCreation(UUID id, boolean created) {}
     record ActionRecordView(UUID id, String actionDefinitionId, String actor, String target,
