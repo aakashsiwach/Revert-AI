@@ -1,6 +1,5 @@
 package ai.revert.persistence;
 
-import ai.revert.core.RecoveryService;
 import ai.revert.core.model.*;
 import java.time.Instant;
 import java.util.UUID;
@@ -22,7 +21,7 @@ public interface ActionRecordStore {
     ExecutionOutcome outcome(UUID requestId);
     RecoveryOutcome recoveryOutcome(UUID recordId);
     void recordRecoveryOutcome(UUID recordId, RecoveryOutcome outcome);
-    void recordRecoveryAttempt(UUID recordId, RecoveryService.RecoveryOutcome outcome);
+    void recordRecoveryAttempt(UUID recordId, RecoveryOutcome outcome);
     record RecoveryOutcome(boolean completed, boolean exactRestore, boolean verified, String message, Instant recordedAt) {
         public RecoveryOutcome(boolean completed, boolean exactRestore, String message, Instant recordedAt) {
             this(completed, exactRestore, false, message, recordedAt);
