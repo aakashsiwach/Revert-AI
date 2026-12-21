@@ -13,9 +13,13 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/v1/actions")
 public class RecoveryController {
     private final RecoveryService recoveryService;
+    public RecoveryController(RecoveryService recoveryService) { this.recoveryService = recoveryService; }
 
-    public RecoveryController(RecoveryService recoveryService) {
-        this.recoveryService = recoveryService;
+    @PostMapping("/recover/preview")
+    public ResponseEntity<RecoveryService.RecoveryPlan> preview(@RequestBody RecoveryRequest body, Authentication authentication) {
+        ActionRequest request = new ActionRequest(body.requestId(), body.actionDefinitionId(), authentication.getName(),
+                body.target(), body.idempotencyKey(), body.payload());
+        return ResponseEntity.ok(recoveryService.preview(request));
     }
 
     @PostMapping("/recover")
@@ -30,6 +34,5 @@ public class RecoveryController {
         RecoveryService.RecoveryOutcome outcome = recoveryService.recoveryStatus(recordId, authentication.getName());
         return outcome == null ? ResponseEntity.notFound().build() : ResponseEntity.ok(outcome);
     }
-
     public record RecoveryRequest(UUID requestId, String actionDefinitionId, String target, String idempotencyKey, Map<String, Object> payload) {}
 }
