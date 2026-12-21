@@ -51,6 +51,7 @@ class ActionExecutionApprovalTest {
                 .thenReturn(new ApprovalService.ApprovalRequest(UUID.randomUUID(), actionId, "agent",
                         ApprovalStatus.PENDING, null, null, Instant.now().plusSeconds(3600)));
         ActionRecordStore records = mock(ActionRecordStore.class);
+        when(records.claimExecution(eq(actionId), any(), any())).thenReturn(true, true);
         when(records.create(any(), any())).thenReturn(
                 new ActionRecordStore.RecordCreation(actionId, true),
                 new ActionRecordStore.RecordCreation(actionId, false));
