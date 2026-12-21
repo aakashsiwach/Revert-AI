@@ -57,6 +57,10 @@ public class RecoveryService {
     }
 
     public synchronized RecoveryOutcome recover(ActionRequest request) {
+        return recover(request, null);
+    }
+
+    public synchronized RecoveryOutcome recover(ActionRequest request, String idempotencyKey) {
         UUID recordId = executions.recordId(request.requestId());
         // Validate authorization before any outcome/cache/audit writes; a rejected caller
         // must not be able to poison the owner's durable recovery status.
@@ -71,6 +75,12 @@ public class RecoveryService {
         ActionDefinition definition = registry.definition(request.actionDefinitionId());
         if (definition == null) return denied("Action is not registered");
 
+        if (idempotencyKey != null && !idempotencyKey.matches("[A-Za-z0-9._:-]{1,128}"))
+            return denied("Recovery idempotency key must be 1-128 safe characters");
+        if (recordStore != null && idempotencyKey != null) {
+            ActionRecordStore.RecoveryOutcome keyed = recordStore.recoveryOutcomeForKey(recordId, idempotencyKey);
+            if (keyed != null) return new RecoveryOutcome(keyed.completed(), keyed.exactRestore(), keyed.verified(), keyed.message());
+        }
         RecoveryOutcome prior = recoveryOutcomes.get(request.requestId());
         if (prior != null && prior.completed()) return prior;
         if (recordStore != null) {
@@ -90,20 +100,20 @@ public class RecoveryService {
         try {
             // Failed attempts may be retried only after fresh checks and a cross-process lease.
             RecoveryPlan plan = preview(request);
-            if (!plan.eligible()) return save(request.requestId(), new RecoveryOutcome(false, false, false, plan.message()));
+            if (!plan.eligible()) return save(request.requestId(), new RecoveryOutcome(false, false, false, plan.message()), idempotencyKey);
             RecoveryHandler handler = registry.recoveryHandler(definition.id());
             Object snapshot = snapshot(request.requestId(), recordId);
             try {
                 RecoveryHandler.RecoveryResult result = handler.recover(request, snapshot);
-                if (!result.completed()) return save(request.requestId(), new RecoveryOutcome(false, result.exactRestore(), false, result.message()));
+                if (!result.completed()) return save(request.requestId(), new RecoveryOutcome(false, result.exactRestore(), false, result.message()), idempotencyKey);
                 RecoveryHandler.Verification verification = handler.verifyRecoveredState(request, snapshot, result);
                 String message = result.message() + (verification.verified()
                         ? " Post-recovery verification passed: " + verification.message()
                         : " Recovery handler completed, but post-recovery state is not verified: " + verification.message());
-                return save(request.requestId(), new RecoveryOutcome(true, result.exactRestore(), verification.verified(), message));
+                return save(request.requestId(), new RecoveryOutcome(true, result.exactRestore(), verification.verified(), message), idempotencyKey);
             } catch (RuntimeException exception) {
                 return save(request.requestId(), new RecoveryOutcome(false, false, false,
-                        "Recovery handler threw; inspect target state before retry. " + exception.getClass().getSimpleName()));
+                        "Recovery handler threw; inspect target state before retry. " + exception.getClass().getSimpleName()), idempotencyKey);
             }
         } finally {
             if (leaseClaimed) recordStore.releaseRecovery(recordId, lockToken);
@@ -137,11 +147,17 @@ public class RecoveryService {
     }
     private RecoveryOutcome denied(String message) { return new RecoveryOutcome(false, false, false, message); }
     private RecoveryOutcome save(UUID id, RecoveryOutcome outcome) {
+        return save(id, outcome, null);
+    }
+
+    private RecoveryOutcome save(UUID id, RecoveryOutcome outcome, String idempotencyKey) {
         recoveryOutcomes.put(id, outcome);
         if (recordStore != null) {
             UUID recordId = executions.recordId(id);
-            recordStore.recordRecoveryResult(recordId, new ActionRecordStore.RecoveryOutcome(
-                    outcome.completed(), outcome.exactRestore(), outcome.verified(), outcome.message(), java.time.Instant.now()));
+            ActionRecordStore.RecoveryOutcome persisted = new ActionRecordStore.RecoveryOutcome(
+                    outcome.completed(), outcome.exactRestore(), outcome.verified(), outcome.message(), java.time.Instant.now());
+            if (idempotencyKey == null) recordStore.recordRecoveryResult(recordId, persisted);
+            else recordStore.recordRecoveryResult(recordId, persisted, idempotencyKey);
         }
         return outcome;
     }
