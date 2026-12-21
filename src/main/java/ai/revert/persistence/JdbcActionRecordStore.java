@@ -69,6 +69,20 @@ public class JdbcActionRecordStore implements ActionRecordStore {
     }
 
     @Override
+    public java.util.List<AuditEventView> auditForActor(UUID recordId, String actor) {
+        return jdbc.query("""
+                SELECT e.id, e.event_type, e.actor, e.detail::text AS detail_json, e.occurred_at
+                FROM action_audit_event e
+                JOIN action_record r ON r.id = e.action_record_id
+                WHERE r.id = ? AND r.actor = ?
+                ORDER BY e.id ASC
+                """,
+                (rs, row) -> new AuditEventView(rs.getLong("id"), rs.getString("event_type"),
+                        rs.getString("actor"), rs.getString("detail_json"),
+                        rs.getTimestamp("occurred_at").toInstant()), recordId, actor);
+    }
+
+    @Override
     public ActionStatus status(UUID requestId) {
         var statuses = jdbc.query("SELECT status FROM action_record WHERE id=?",
                 (rs, row) -> ActionStatus.valueOf(rs.getString("status")), requestId);
