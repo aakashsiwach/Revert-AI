@@ -93,4 +93,23 @@ class JdbcActionAuditQueryTest {
         assertTrue(records.recoveryAttemptsForActor(id, "bob").isEmpty());
     }
 
+    @Test void recoveryLeaseAllowsOneWorkerAndTokenOwnerReleaseOnly() {
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO action_record
+                  (id, action_definition_id, action_definition_version, actor, target, idempotency_key,
+                   risk_level, reversibility, status)
+                VALUES (?, 'test.recovery-lock', '1', 'alice', 'resource', ?, 'LOW', 'REVERSIBLE', 'SUCCEEDED')
+                """, id, "recovery-lock-" + id);
+        UUID first = UUID.randomUUID();
+        UUID second = UUID.randomUUID();
+
+        assertTrue(records.claimRecovery(id, first, java.time.Duration.ofMinutes(5)));
+        assertFalse(records.claimRecovery(id, second, java.time.Duration.ofMinutes(5)));
+        records.releaseRecovery(id, second);
+        assertFalse(records.claimRecovery(id, second, java.time.Duration.ofMinutes(5)));
+        records.releaseRecovery(id, first);
+        assertTrue(records.claimRecovery(id, second, java.time.Duration.ofMinutes(5)));
+    }
+
 }
