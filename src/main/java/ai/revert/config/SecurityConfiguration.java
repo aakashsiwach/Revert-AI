@@ -1,21 +1,61 @@
 package ai.revert.config;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 
-/** Single-user starter auth. Replace with OAuth/OIDC and role-based authorization before production scale. */
+/**
+ * Supports a configured OIDC/JWT issuer for production identity or Basic auth for local starter use.
+ * JWT role claims must contain API and/or APPROVER; the issuer remains responsible for tenant/user lifecycle.
+ */
 @Configuration
 public class SecurityConfiguration {
     @Bean
+    @ConditionalOnProperty(name = "REVERT_AI_JWT_ISSUER_URI", matchIfMissing = false)
+    public JwtAuthenticationConverter jwtAuthenticationConverter() {
+        JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
+        converter.setJwtGrantedAuthoritiesConverter(this::authoritiesFromClaims);
+        return converter;
+    }
+
+    private Collection<SimpleGrantedAuthority> authoritiesFromClaims(Jwt jwt) {
+        List<SimpleGrantedAuthority> authorities = new ArrayList<>();
+        Object rawRoles = jwt.getClaims().get("roles");
+        if (rawRoles instanceof Collection<?> roles) {
+            for (Object role : roles) {
+                if (role instanceof String value && List.of("API", "APPROVER").contains(value.toUpperCase(java.util.Locale.ROOT))) {
+                    authorities.add(new SimpleGrantedAuthority("ROLE_" + value.toUpperCase(java.util.Locale.ROOT)));
+                }
+            }
+        }
+        Object rawGroups = jwt.getClaims().get("groups");
+        if (rawGroups instanceof Collection<?> groups) {
+            for (Object group : groups) {
+                if (group instanceof String value && List.of("revert-ai-api", "revert-ai-approver").contains(value)) {
+                    authorities.add(new SimpleGrantedAuthority(value.equals("revert-ai-api") ? "ROLE_API" : "ROLE_APPROVER"));
+                }
+            }
+        }
+        return authorities;
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = "REVERT_AI_JWT_ISSUER_URI", matchIfMissing = true, havingValue = "")
     public UserDetailsService userDetailsService(Environment environment, PasswordEncoder encoder) {
         String username = environment.getProperty("REVERT_AI_API_USERNAME");
         String password = environment.getProperty("REVERT_AI_API_PASSWORD");
@@ -33,17 +73,24 @@ public class SecurityConfiguration {
         return new InMemoryUserDetailsManager(apiUser, approver);
     }
 
-    @Bean public PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(); }
+    @Bean public PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(12); }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-        return http.csrf(csrf -> csrf.disable())
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, Environment environment) throws Exception {
+        var rules = http.csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/v1/health", "/actuator/health").permitAll()
                         .requestMatchers("/api/v1/approvals/**").hasRole("APPROVER")
                         .requestMatchers("/api/v1/actions/**").hasRole("API")
-                        .anyRequest().authenticated())
-                .httpBasic(Customizer.withDefaults())
-                .build();
+                        .anyRequest().authenticated());
+        String issuer = environment.getProperty("REVERT_AI_JWT_ISSUER_URI");
+        if (issuer != null && !issuer.isBlank()) {
+            rules.oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> jwt
+                    .decoder(org.springframework.security.oauth2.jwt.JwtDecoders.fromIssuerLocation(issuer))
+                    .jwtAuthenticationConverter(jwtAuthenticationConverter())));
+        } else {
+            rules.httpBasic(Customizer.withDefaults());
+        }
+        return rules.build();
     }
 }
