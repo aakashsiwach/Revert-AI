@@ -33,4 +33,12 @@ class ApiExceptionHandlerTest {
         assertTrue(response.getBody().message().contains("may already have occurred"));
     }
 
+    @Test void idempotencyPayloadMismatchMapsToConflictNotStorageUnavailable() {
+        var response = handler.idempotencyConflict(
+                new ai.revert.persistence.IdempotencyConflictException("internal details"));
+        assertEquals(409, response.getStatusCode().value());
+        assertEquals("IDEMPOTENCY_CONFLICT", response.getBody().code());
+        assertTrue(response.getBody().message().contains("Use a new key"));
+    }
+
 }
