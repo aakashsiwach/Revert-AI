@@ -18,4 +18,12 @@ class ApiExceptionHandlerTest {
         assertEquals(409, response.getStatusCode().value());
         assertEquals("CONFLICT", response.getBody().code());
     }
+    @Test void connectorFailureWarnsThatExternalOutcomeMayBeUncertain() {
+        var response = handler.connectorFailure(new org.springframework.web.client.RestClientException("private provider detail"));
+        assertEquals(502, response.getStatusCode().value());
+        assertEquals("CONNECTOR_FAILURE", response.getBody().code());
+        assertTrue(response.getBody().message().contains("state may be uncertain"));
+        assertFalse(response.getBody().message().contains("private provider detail"));
+    }
+
 }
