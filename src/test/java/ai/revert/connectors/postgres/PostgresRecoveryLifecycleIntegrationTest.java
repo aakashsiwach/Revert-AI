@@ -38,6 +38,12 @@ class PostgresRecoveryLifecycleIntegrationTest {
                 request.idempotencyKey(), request.payload());
         assertEquals(executed.status(), executions.execute(duplicate).status());
         assertEquals(requestId, executions.recordId(duplicateRequestId), "duplicate key maps to canonical receipt");
+        ActionExecutionService restartedExecutions = new ActionExecutionService(registry, new ConservativePolicyEngine(), records);
+        UUID replayRequestId = UUID.randomUUID();
+        var replay = new ActionRequest(replayRequestId, request.actionDefinitionId(), request.actor(), request.target(),
+                request.idempotencyKey(), request.payload());
+        assertEquals(executed.status(), restartedExecutions.execute(replay).status());
+        assertEquals(requestId, restartedExecutions.recordId(replayRequestId), "durable replay maps to canonical receipt");
         var reusedKeyWithChangedPayload = new ActionRequest(UUID.randomUUID(), request.actionDefinitionId(), request.actor(),
                 request.target(), request.idempotencyKey(), Map.of("itemId", itemId.toString(), "value", "different"));
         assertThrows(IllegalStateException.class, () -> executions.execute(reusedKeyWithChangedPayload));
