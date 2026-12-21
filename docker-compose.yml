@@ -4,26 +4,42 @@ services:
     environment:
       POSTGRES_DB: revert_ai
       POSTGRES_USER: revert
-      POSTGRES_PASSWORD: revert
+      POSTGRES_PASSWORD: ${REVERT_AI_DB_PASSWORD:?Set database password in .env}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U revert -d revert_ai"]
       interval: 5s
       timeout: 3s
       retries: 10
+    restart: unless-stopped
   app:
     build: .
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/revert_ai
       SPRING_DATASOURCE_USERNAME: revert
-      SPRING_DATASOURCE_PASSWORD: revert
+      SPRING_DATASOURCE_PASSWORD: ${REVERT_AI_DB_PASSWORD:?Set database password in .env}
       REVERT_AI_API_USERNAME: ${REVERT_AI_API_USERNAME:?Set API username in .env}
       REVERT_AI_API_PASSWORD: ${REVERT_AI_API_PASSWORD:?Set API password in .env}
+      REVERT_AI_APPROVER_USERNAME: ${REVERT_AI_APPROVER_USERNAME:-}
+      REVERT_AI_APPROVER_PASSWORD: ${REVERT_AI_APPROVER_PASSWORD:-}
+      REVERT_AI_JWT_ISSUER_URI: ${REVERT_AI_JWT_ISSUER_URI:-}
+      REVERT_AI_JWT_AUDIENCE: ${REVERT_AI_JWT_AUDIENCE:-}
       REVERT_AI_GITHUB_TOKEN: ${REVERT_AI_GITHUB_TOKEN:-}
-      REVERT_AI_STATE_ENCRYPTION_KEY: ${REVERT_AI_STATE_ENCRYPTION_KEY:-}
+      REVERT_AI_STATE_ENCRYPTION_KEY: ${REVERT_AI_STATE_ENCRYPTION_KEY:?Set snapshot encryption key in .env}
+      REVERT_AI_STATE_ENCRYPTION_KEY_ID: ${REVERT_AI_STATE_ENCRYPTION_KEY_ID:-primary}
+      REVERT_AI_STATE_ENCRYPTION_KEYS: ${REVERT_AI_STATE_ENCRYPTION_KEYS:-}
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     depends_on:
       postgres:
         condition: service_healthy
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 768m
