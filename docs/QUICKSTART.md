@@ -44,7 +44,7 @@ curl http://localhost:8080/api/v1/health
 
 ## Request a guarded action
 
-The registered action ID is `github.issue.labels.set`. The API derives the actor from HTTP Basic authentication. The handler fetches current issue labels, encrypts and persists the before-state, then calls GitHub to set the requested labels.
+The registered action ID is `github.issue.labels.set`. The API derives the actor from HTTP Basic authentication. A successful response includes the durable `recordId` in its `evidence` object; use it for receipt, audit, and recovery-status endpoints. The handler fetches current issue labels, encrypts and persists the before-state, then calls GitHub to set the requested labels.
 
 ```bash
 curl -u "$REVERT_AI_API_USERNAME:$REVERT_AI_API_PASSWORD" \
