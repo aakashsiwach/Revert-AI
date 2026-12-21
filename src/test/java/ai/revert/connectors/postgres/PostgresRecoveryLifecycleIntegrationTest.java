@@ -98,6 +98,21 @@ class PostgresRecoveryLifecycleIntegrationTest {
 
         assertEquals("captured-value", restored.get("before").asText());
         assertEquals("ci-key", keyId);
+
+        UUID otherRecordId = UUID.randomUUID();
+        ActionRequest otherRequest = new ActionRequest(otherRecordId, PostgresDemoRecordHandler.ACTION_ID, "snapshot-test-user",
+                "demo-item:other-snapshot", "snapshot-key-" + otherRecordId,
+                Map.of("itemId", UUID.randomUUID().toString(), "value", "next"));
+        records.create(otherRequest, registry.definition(otherRequest.actionDefinitionId()));
+        beforeStates.save(otherRecordId, Map.of("before", "other-value"));
+        jdbc.update("""
+                UPDATE action_before_state
+                SET encrypted_payload=(SELECT encrypted_payload FROM action_before_state WHERE action_record_id=?),
+                    nonce=(SELECT nonce FROM action_before_state WHERE action_record_id=?),
+                    encryption_key_id=(SELECT encryption_key_id FROM action_before_state WHERE action_record_id=?)
+                WHERE action_record_id=?
+                """, recordId, recordId, recordId, otherRecordId);
+        assertThrows(IllegalStateException.class, () -> beforeStates.load(otherRecordId.toString()));
     }
 
     @Test
