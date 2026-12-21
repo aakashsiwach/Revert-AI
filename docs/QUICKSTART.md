@@ -130,4 +130,4 @@ curl -u "$REVERT_AI_API_USERNAME:$REVERT_AI_API_PASSWORD" \
   http://localhost:8080/api/v1/actions/<recordId>/recovery
 ```
 
-The response contains `completed`, `exactRestore`, `verified`, and a concise message. `verified` is true only when the registered connector's post-recovery check confirms the target matches the captured before-state. Other handlers default to unverified until they implement this contract.
+The response contains `completed`, `exactRestore`, `verified`, and a concise message. `verified` is true only when the registered connector's post-recovery check confirms the target matches the captured before-state. Other handlers default to unverified until they implement this contract. Failed/blocked recovery requests are recorded as attempts and can be retried only after fresh checks; completed outcomes are returned without rerunning the handler. Unauthorized recovery requests do not write to the owner's recovery history.
