@@ -164,7 +164,7 @@ The connector captures the prior value, updates only the matching row with a par
 
 ## Security notes
 
-The starter uses configured HTTP Basic authentication and derives action/approver identity from the authenticated principal. The action API user is single-user by default; an optional separate in-memory `ROLE_APPROVER` account can be configured to make approvals usable. The requester account can call action endpoints; only the separate approver account can decide approval requests. This is not tenant-aware account management. Use OAuth/OIDC, role-based approval policy, secret management, TLS, and a security review before production exposure.
+The starter uses configured HTTP Basic authentication and derives action/approver identity from the authenticated principal. The action API user is single-user by default; an optional separate in-memory `ROLE_APPROVER` account can be configured to make approvals usable. The requester account can call action endpoints; only the separate approver account can decide approval requests. This is not tenant-aware account management. OIDC/JWT issuer, audience, and role validation are supported; configure tenant isolation if hosting multiple customers, plus secret management, TLS, retention controls, and an independent security review before production exposure.
 
 ## Read an action receipt
 
@@ -198,3 +198,15 @@ curl -u "$REVERT_AI_API_USERNAME:$REVERT_AI_API_PASSWORD" \
 ```
 
 The response contains `completed`, `exactRestore`, `verified`, and a concise message. `verified` is true only when the registered connector's post-recovery check confirms the target matches the captured before-state. Other handlers default to unverified until they implement this contract. Failed/blocked recovery requests are recorded as attempts and can be retried only after fresh checks; completed outcomes are returned without rerunning the handler. Unauthorized recovery requests do not write to the owner's recovery history.
+
+ 
+## Verify audit integrity
+
+New audit events are protected by a per-action SHA-256 hash chain. Verify the chain for an owned receipt:
+
+```bash
+curl -u "$REVERT_AI_API_USERNAME:$REVERT_AI_API_PASSWORD" \
+  http://localhost:8080/api/v1/actions/<recordId>/audit/integrity
+```
+
+The result reports whether hashed events are valid and how many were verified. Legacy audit events written before the hash-chain migration are not retroactively protected; the chain is not externally anchored against a database administrator rewriting the whole history.
