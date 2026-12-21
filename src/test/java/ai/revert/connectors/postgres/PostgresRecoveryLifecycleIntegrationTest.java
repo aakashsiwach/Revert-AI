@@ -4,7 +4,7 @@ import ai.revert.core.ActionExecutionService;
 import ai.revert.core.ActionRegistry;
 import ai.revert.core.RecoveryService;
 import ai.revert.core.model.ActionRequest;
-import ai.revert.persistence.ActionRecordStore;
+import ai.revert.persistence.ActionRecordStore;\nimport ai.revert.persistence.BeforeStateStore;\nimport com.fasterxml.jackson.databind.JsonNode;
 import ai.revert.policy.ConservativePolicyEngine;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class PostgresRecoveryLifecycleIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired ActionRegistry registry;
-    @Autowired ActionRecordStore records;
+    @Autowired ActionRecordStore records;\n    @Autowired BeforeStateStore beforeStates;
 
     @Test
     void registeredPostgresActionExecutesPreviewsRecoversAndPersistsVerifiedHistory() {
