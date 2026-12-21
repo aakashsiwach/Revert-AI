@@ -8,6 +8,7 @@ Current implementation: the action API uses configured HTTP Basic authentication
 - Treat agent requests and external responses as untrusted.
 - Prompt text, tool output, and LLMs cannot override policy.
 - Unknown action semantics/outcome must be explicit and handled conservatively.
+- Known irreversible actions require explicit human approval; do not present a before-state snapshot as a rollback guarantee for an irreversible effect.
 - Durable lifecycle writes enforce allowed state transitions; terminal records cannot be reopened.
 - Never execute LLM-generated recovery scripts as trusted code.
 - Capture only required state; redact secrets and sensitive fields.
