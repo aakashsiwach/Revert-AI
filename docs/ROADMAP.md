@@ -36,7 +36,7 @@ Exit gate: controlled demo action durably tracked and verified.
 - [x] Read-only recovery plan preview endpoint (eligibility and connector conflict checks).
 - [x] Preconditions and concurrency conflict checks (connector-specific).
 - [x] Recovery authorization against authenticated owner and durable action receipt.
-- [x] Recovery outcome persistence and audit; connector post-recovery verification contract with GitHub labels implementation.
+- [x] Atomic recovery outcome + attempt persistence and audit; connector post-recovery verification contract with GitHub labels implementation.
 - [x] Unit coverage for owner validation, conflict gating, preview non-mutation, and verified/unverified results.
 - [x] Guarded retry after failed recovery with fresh checks; completed outcomes are cached.
 - [x] Durable recovery attempt history with audit events.
