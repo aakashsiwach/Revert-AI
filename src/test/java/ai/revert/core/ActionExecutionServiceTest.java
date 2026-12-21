@@ -74,4 +74,29 @@ class ActionExecutionServiceTest {
         service.execute(second);
         assertEquals(1, calls.get());
     }
+    @Test void handlerExceptionProducesUnknownOutcomeAndIsNotBlindlyRetried() {
+        ActionRegistry registry = new ActionRegistry();
+        var definition = new ActionDefinition("demo.timeout", "1", "possibly timed out mutation", RiskLevel.LOW,
+                Reversibility.REVERSIBLE, false, false);
+        var calls = new AtomicInteger();
+        registry.register(definition, new ActionHandler() {
+            public String actionDefinitionId() { return "demo.timeout"; }
+            public Object captureBeforeState(ActionRequest request) { return null; }
+            public ExecutionOutcome execute(ActionRequest request) {
+                calls.incrementAndGet();
+                throw new IllegalStateException("remote timed out after request was sent");
+            }
+        }, null);
+        var service = new ActionExecutionService(registry, new ConservativePolicyEngine());
+        var request = new ActionRequest(UUID.randomUUID(), "demo.timeout", "test", "target", "timeout-key", Map.of());
+
+        var first = service.execute(request);
+        var second = service.execute(request);
+
+        assertEquals(ActionStatus.UNKNOWN_OUTCOME, first.status());
+        assertTrue(first.message().contains("external effect may have occurred"));
+        assertEquals(ActionStatus.UNKNOWN_OUTCOME, second.status());
+        assertEquals(1, calls.get(), "unknown external outcome must not be blindly retried");
+    }
+
 }
