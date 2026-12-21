@@ -66,4 +66,26 @@ class JdbcActionAuditQueryTest {
         assertNull(records.recoveryOutcome(id));
     }
 
+    @Test void recoveryAttemptHistoryIsAppendOnlyAndAudited() {
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO action_record
+                  (id, action_definition_id, action_definition_version, actor, target, idempotency_key,
+                   risk_level, reversibility, status)
+                VALUES (?, 'test.recovery-attempt', '1', 'alice', 'resource', ?, 'LOW', 'REVERSIBLE', 'SUCCEEDED')
+                """, id, "recovery-attempt-" + id);
+
+        records.recordRecoveryAttempt(id, new ActionRecordStore.RecoveryOutcome(false, false, false,
+                "temporary failure", java.time.Instant.now()));
+        records.recordRecoveryAttempt(id, new ActionRecordStore.RecoveryOutcome(true, true, true,
+                "restored and verified", java.time.Instant.now()));
+
+        Integer attempts = jdbc.queryForObject(
+                "SELECT count(*) FROM action_recovery_attempt WHERE action_record_id=?", Integer.class, id);
+        assertEquals(2, attempts);
+        var audit = records.auditForActor(id, "alice");
+        assertTrue(audit.stream().anyMatch(event -> event.eventType().equals("RECOVERY_ATTEMPT_FAILED")));
+        assertTrue(audit.stream().anyMatch(event -> event.eventType().equals("RECOVERY_ATTEMPT_COMPLETED")));
+    }
+
 }
