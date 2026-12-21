@@ -43,7 +43,7 @@ Exit gate: controlled demo action durably tracked and verified.
 - [x] Durable recovery attempt history with audit events.
 - [x] Cross-process recovery execution locking with an expiring database lease.
 - [x] Recovery attempt idempotency keys with durable result replay (same key does not rerun handler).
-- [ ] Lease renewal for long-running handlers and connector-specific retry reconciliation.
+- [x] Automatic 60-second lease renewal while a recovery handler is active, with owner-token enforcement and safe handling when renewal is lost.\n- [ ] Connector-specific retry reconciliation and broader provider timeout/partial-state tests.
 - [x] PostgreSQL connector lifecycle integration test: registered action → durable receipt → preview → recovery → verified outcome/history.
 - [x] PostgreSQL approval-gated mutation integration test with distinct approver, self-approval rejection, resume, and recovery.
 - [x] Mock-HTTP GitHub connector integration contract for capture → update → conflict check → restore → verify, including newer-edit refusal.
