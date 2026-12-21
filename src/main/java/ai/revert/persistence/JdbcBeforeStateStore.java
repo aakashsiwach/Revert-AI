@@ -13,6 +13,7 @@ import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.nio.charset.StandardCharsets;
 
 /**
  * AES-GCM encrypted JSON snapshots with key IDs to support controlled key rotation.
@@ -39,7 +40,7 @@ public class JdbcBeforeStateStore implements BeforeStateStore {
             String currentKeyId = currentKeyId();
             byte[] nonce = new byte[NONCE_BYTES];
             random.nextBytes(nonce);
-            byte[] encrypted = cipher(Cipher.ENCRYPT_MODE, nonce, keyForId(currentKeyId)).doFinal(mapper.writeValueAsBytes(state));
+            byte[] encrypted = cipher(Cipher.ENCRYPT_MODE, nonce, keyForId(currentKeyId), actionRecordId.toString()).doFinal(mapper.writeValueAsBytes(state));
             jdbc.update("INSERT INTO action_before_state (id, action_record_id, encrypted_payload, nonce, encryption_key_id) VALUES (?, ?, ?, ?, ?) ON CONFLICT (action_record_id) DO NOTHING",
                     actionRecordId, actionRecordId, encrypted, nonce, currentKeyId);
             jdbc.update("UPDATE action_record SET before_state_ref=?, status='CAPTURED', updated_at=now() WHERE id=?",
@@ -58,7 +59,7 @@ public class JdbcBeforeStateStore implements BeforeStateStore {
         var row = jdbc.queryForObject("SELECT encrypted_payload, nonce, encryption_key_id FROM action_before_state WHERE id=?",
                 (rs, index) -> new EncryptedSnapshot(rs.getBytes("encrypted_payload"), rs.getBytes("nonce"), rs.getString("encryption_key_id")), id);
         try {
-            byte[] json = cipher(Cipher.DECRYPT_MODE, row.nonce(), keyForId(row.keyId())).doFinal(row.payload());
+            byte[] json = cipher(Cipher.DECRYPT_MODE, row.nonce(), keyForId(row.keyId()), id.toString()).doFinal(row.payload());
             return mapper.readTree(json);
         } catch (Exception exception) {
             throw new IllegalStateException("Before-state decryption failed; recovery halted", exception);
@@ -98,9 +99,10 @@ public class JdbcBeforeStateStore implements BeforeStateStore {
         return key;
     }
 
-    private Cipher cipher(int mode, byte[] nonce, byte[] key) throws Exception {
+    private Cipher cipher(int mode, byte[] nonce, byte[] key, String associatedData) throws Exception {
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
         cipher.init(mode, new SecretKeySpec(key, "AES"), new GCMParameterSpec(128, nonce));
+        cipher.updateAAD(associatedData.getBytes(StandardCharsets.UTF_8));
         return cipher;
     }
 
