@@ -111,3 +111,14 @@ curl -u "$REVERT_AI_API_USERNAME:$REVERT_AI_API_PASSWORD" \
 ```
 
 The response lists event ID, event type, actor, and timestamp in append order. Event detail JSON is intentionally excluded so the endpoint cannot expose policy details, snapshot references, or arbitrary event metadata.
+
+## Read recovery status
+
+Retrieve the durable recovery outcome for an action after a recovery request, including after the service restarts. The endpoint validates that the authenticated user owns the original action receipt. Missing records, records owned by someone else, and records without a stored recovery result all return 404.
+
+```bash
+curl -u "$REVERT_AI_API_USERNAME:$REVERT_AI_API_PASSWORD" \
+  http://localhost:8080/api/v1/actions/<recordId>/recovery
+```
+
+The response contains `completed`, `exactRestore`, and a concise message. It does not claim that the target's post-recovery state was independently verified; that remains a connector-specific follow-up capability.
