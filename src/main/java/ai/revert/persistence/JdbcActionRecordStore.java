@@ -63,6 +63,13 @@ public class JdbcActionRecordStore implements ActionRecordStore {
         return rows.isEmpty() ? null : rows.get(0);
     }
     @Override
+    public boolean requestMatches(UUID recordId, ActionRequest request) {
+        var fingerprints = jdbc.query("SELECT request_fingerprint FROM action_record WHERE id=?",
+                (rs, row) -> rs.getString("request_fingerprint"), recordId);
+        return !fingerprints.isEmpty() && fingerprints.get(0) != null
+                && fingerprints.get(0).equals(fingerprint(request));
+    }
+    @Override
     public java.util.List<AuditEventView> auditForActor(UUID recordId, String actor) {
         return jdbc.query("""
                 SELECT e.id, e.event_type, e.actor, e.detail::text AS detail_json, e.occurred_at
