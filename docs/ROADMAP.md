@@ -57,7 +57,8 @@ Exit gate: safe end-to-end recovery demo passes; unsafe recovery is refused.
 - [x] REST API and two connector examples (standalone example application remains planned).
 - [x] Docker Compose and Quickstart documentation (validated against the current starter setup).
 - [x] CI Java 21 build, unit/integration tests, and PostgreSQL/Flyway verification.
-- [ ] Formatting/lint and dependency/container security scans.
+- [ ] Formatting/lint.
+- [x] PR dependency review blocks high-severity dependency changes; scheduled Trivy filesystem scans publish SARIF findings (non-blocking report).
 
 Exit gate: new developer can run example from clean checkout.
 
