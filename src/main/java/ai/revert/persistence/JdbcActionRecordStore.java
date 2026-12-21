@@ -129,6 +129,16 @@ public class JdbcActionRecordStore implements ActionRecordStore {
     }
     @Override @Transactional
     public void recordRecoveryOutcome(UUID recordId, ActionRecordStore.RecoveryOutcome outcome) {
+        upsertRecoveryOutcome(recordId, outcome);
+    }
+
+    @Override @Transactional
+    public void recordRecoveryResult(UUID recordId, ActionRecordStore.RecoveryOutcome outcome) {
+        upsertRecoveryOutcome(recordId, outcome);
+        insertRecoveryAttempt(recordId, outcome);
+    }
+
+    private void upsertRecoveryOutcome(UUID recordId, ActionRecordStore.RecoveryOutcome outcome) {
         jdbc.update("""
                 INSERT INTO action_recovery (action_record_id, completed, exact_restore, verified, outcome_message)
                 VALUES (?, ?, ?, ?, ?)
@@ -139,8 +149,13 @@ public class JdbcActionRecordStore implements ActionRecordStore {
         appendAudit(recordId, outcome.completed() ? "RECOVERY_COMPLETED" : "RECOVERY_BLOCKED_OR_FAILED",
                 "system", "{\"exactRestore\":" + outcome.exactRestore() + ",\"verified\":" + outcome.verified() + "}");
     }
+
     @Override @Transactional
     public void recordRecoveryAttempt(UUID recordId, ActionRecordStore.RecoveryOutcome outcome) {
+        insertRecoveryAttempt(recordId, outcome);
+    }
+
+    private void insertRecoveryAttempt(UUID recordId, ActionRecordStore.RecoveryOutcome outcome) {
         jdbc.update("""
                 INSERT INTO action_recovery_attempt
                     (action_record_id, completed, exact_restore, verified, outcome_message)
@@ -148,62 +163,6 @@ public class JdbcActionRecordStore implements ActionRecordStore {
                 """, recordId, outcome.completed(), outcome.exactRestore(), outcome.verified(), outcome.message());
         appendAudit(recordId, outcome.completed() ? "RECOVERY_ATTEMPT_COMPLETED" : "RECOVERY_ATTEMPT_FAILED",
                 "system", "{\"exactRestore\":" + outcome.exactRestore() + ",\"verified\":" + outcome.verified() + "}");
-    }
-    @Override @Transactional
-    public boolean claimRecovery(UUID recordId, UUID lockToken, java.time.Duration lease) {
-        var claimed = jdbc.query("""
-                INSERT INTO action_recovery_lock (action_record_id, lock_token, lease_until)
-                VALUES (?, ?, now() + (? * interval '1 second'))
-                ON CONFLICT (action_record_id) DO UPDATE SET
-                    lock_token = EXCLUDED.lock_token,
-                    lease_until = EXCLUDED.lease_until,
-                    updated_at = now()
-                WHERE action_recovery_lock.lease_until < now()
-                RETURNING lock_token
-                """,
-                (rs, row) -> rs.getObject("lock_token", UUID.class), recordId, lockToken, lease.toSeconds());
-        return claimed.size() == 1 && lockToken.equals(claimed.get(0));
-    }
-
-    @Override @Transactional
-    public boolean claimExecution(UUID recordId, UUID lockToken, java.time.Duration lease) {
-        var claimed = jdbc.query("""
-                INSERT INTO action_execution_lock (action_record_id, lock_token, lease_until)
-                VALUES (?, ?, now() + (? * interval '1 second'))
-                ON CONFLICT (action_record_id) DO UPDATE SET
-                    lock_token = EXCLUDED.lock_token,
-                    lease_until = EXCLUDED.lease_until,
-                    updated_at = now()
-                WHERE action_execution_lock.lease_until < now()
-                RETURNING lock_token
-                """,
-                (rs, row) -> rs.getObject("lock_token", UUID.class), recordId, lockToken, lease.toSeconds());
-        return claimed.size() == 1 && lockToken.equals(claimed.get(0));
-    }
-
-    @Override @Transactional
-    public void releaseExecution(UUID recordId, UUID lockToken) {
-        jdbc.update("DELETE FROM action_execution_lock WHERE action_record_id=? AND lock_token=?", recordId, lockToken);
-    }
-
-    @Override @Transactional
-    public void releaseRecovery(UUID recordId, UUID lockToken) {
-        jdbc.update("DELETE FROM action_recovery_lock WHERE action_record_id=? AND lock_token=?", recordId, lockToken);
-    }
-
-    @Override
-    public java.util.List<ActionRecordStore.RecoveryAttemptView> recoveryAttemptsForActor(UUID recordId, String actor) {
-        return jdbc.query("""
-                SELECT a.id, a.completed, a.exact_restore, a.verified, a.outcome_message, a.recorded_at
-                FROM action_recovery_attempt a
-                JOIN action_record r ON r.id = a.action_record_id
-                WHERE r.id = ? AND r.actor = ?
-                ORDER BY a.id ASC
-                """,
-                (rs, row) -> new ActionRecordStore.RecoveryAttemptView(rs.getLong("id"),
-                        rs.getBoolean("completed"), rs.getBoolean("exact_restore"), rs.getBoolean("verified"),
-                        rs.getString("outcome_message"), rs.getTimestamp("recorded_at").toInstant()),
-                recordId, actor);
     }
     @Override @Transactional
     public void appendAudit(UUID requestId, String eventType, String actor, String detailJson) {
