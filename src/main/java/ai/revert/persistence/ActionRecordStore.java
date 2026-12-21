@@ -20,5 +20,8 @@ public interface ActionRecordStore {
     void recordBeforeStateReference(UUID requestId, String reference);
     void recordOutcome(UUID requestId, ExecutionOutcome outcome);
     ExecutionOutcome outcome(UUID requestId);
+    RecoveryOutcome recoveryOutcome(UUID recordId);
+    void recordRecoveryOutcome(UUID recordId, RecoveryOutcome outcome);
+    record RecoveryOutcome(boolean completed, boolean exactRestore, String message, java.time.Instant recordedAt) {}
     void appendAudit(UUID requestId, String eventType, String actor, String detailJson);
 }
