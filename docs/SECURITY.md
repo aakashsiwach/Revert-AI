@@ -1,6 +1,6 @@
 # Security and Safety Principles
 
-Current implementation: the starter API uses single-user HTTP Basic authentication; actor and approver identities come from the authenticated principal. Before-state JSON is encrypted with AES-GCM using a 32-byte key supplied as base64 in `REVERT_AI_STATE_ENCRYPTION_KEY`. Action/audit/approval/recovery-attempt records are persisted in PostgreSQL. API error handling maps validation/state conflicts to 400/409 and connector/persistence faults to 502/503 with explicit warnings that external effects may be uncertain; clients should reconcile provider state before retrying. Recovery is serialized across instances with a 30-minute lease; a lease can expire during a very long external handler, so recovery must always use provider-side conflict/version checks and post-action verification. Production hardening and threat-model review are still required.
+Current implementation: the action API uses configured HTTP Basic authentication for a single in-memory requester account; an optional second in-memory `ROLE_APPROVER` account can be configured. Approval endpoints enforce that role, and actor/approver identities come from the authenticated principal. This is not a tenant-aware user directory or production identity provider. Before-state JSON is encrypted with AES-GCM using a 32-byte key supplied as base64 in `REVERT_AI_STATE_ENCRYPTION_KEY`. Action/audit/approval/recovery-attempt records are persisted in PostgreSQL. API error handling maps validation/state conflicts to 400/409 and connector/persistence faults to 502/503 with explicit warnings that external effects may be uncertain; clients should reconcile provider state before retrying. Recovery is serialized across instances with a 30-minute lease; a lease can expire during a very long external handler, so recovery must always use provider-side conflict/version checks and post-action verification. Production hardening and threat-model review are still required.
 
 ## Rules
 - Least privilege for every connector.
@@ -22,6 +22,6 @@ Current implementation: the starter API uses single-user HTTP Basic authenticati
 Prompt injection bypass; malicious/compromised agent; over-scoped or leaked connector credentials; sensitive snapshot exposure; duplicate action after timeout; recovery overwriting newer changes; approval reused for changed action; inaccurate connector success report; unsafe or incompatible recovery handler.
 
 ## Required before production
-Threat model and security review; authentication/authorization model; secret storage and rotation; snapshot encryption/access/retention/deletion; audit tamper-resistance; dependency/container scanning; connector permission matrix and sandbox tests; incident and recovery procedure.
+Threat model and security review; multi-tenant authentication/authorization model; secret storage and rotation; snapshot encryption/access/retention/deletion; audit tamper-resistance; dependency/container scanning; connector permission matrix and sandbox tests; incident and recovery procedure.
 
 This document is not a compliance certification or security guarantee.
