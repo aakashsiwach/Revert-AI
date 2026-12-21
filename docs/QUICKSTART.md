@@ -84,7 +84,16 @@ curl -u "$REVERT_AI_API_USERNAME:$REVERT_AI_API_PASSWORD" \
   -d '<same original action request JSON>'
 ```
 
-Recovery verifies that current issue labels still match the action's intended result. If someone changed labels afterwards, it refuses to overwrite newer changes.
+Preview recovery first (read-only):
+
+```bash
+curl -u "$REVERT_AI_API_USERNAME:$REVERT_AI_API_PASSWORD" \
+  -X POST http://localhost:8080/api/v1/actions/recover/preview \
+  -H "Content-Type: application/json" \
+  -d '<same original action request JSON>'
+```
+
+The preview checks the durable owner/action/target receipt, original execution result, snapshot availability, registered recovery handler, and connector conflict check. It does not mutate the target or persist a recovery result. Recovery itself repeats the checks to reduce time-of-check/time-of-use risk. For GitHub issue labels, recovery verifies current labels still match the intended action result; if newer edits are detected, it refuses to overwrite them. After restore it reads labels again and reports whether they match the captured before-state.
 
 ## Security notes
 
@@ -121,4 +130,4 @@ curl -u "$REVERT_AI_API_USERNAME:$REVERT_AI_API_PASSWORD" \
   http://localhost:8080/api/v1/actions/<recordId>/recovery
 ```
 
-The response contains `completed`, `exactRestore`, and a concise message. It does not claim that the target's post-recovery state was independently verified; that remains a connector-specific follow-up capability.
+The response contains `completed`, `exactRestore`, `verified`, and a concise message. `verified` is true only when the registered connector's post-recovery check confirms the target matches the captured before-state. Other handlers default to unverified until they implement this contract.
