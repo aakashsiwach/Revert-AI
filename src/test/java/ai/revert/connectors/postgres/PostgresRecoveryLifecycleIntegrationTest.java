@@ -57,7 +57,9 @@ class PostgresRecoveryLifecycleIntegrationTest {
                 request.idempotencyKey(), Map.of("itemId", itemId.toString(), "value", "different"));
         assertFalse(records.requestMatches(requestId, forged));
         var preview = recovery.preview(request);
-        String recoveryKey = "recover-once-" + requestId;\n        var recovered = recovery.recover(request, recoveryKey);\n        var replayedRecovery = recovery.recover(request, recoveryKey);
+        String recoveryKey = "recover-once-" + requestId;
+        var recovered = recovery.recover(request, recoveryKey);
+        var replayedRecovery = recovery.recover(request, recoveryKey);
         var status = recovery.recoveryStatus(requestId, "integration-user");
         var attempts = recovery.recoveryAttempts(requestId, "integration-user");
         String current = jdbc.queryForObject("SELECT value FROM revert_ai_demo_item WHERE id=?", String.class, itemId);
@@ -67,7 +69,8 @@ class PostgresRecoveryLifecycleIntegrationTest {
 
         assertTrue(recovered.completed());
         assertTrue(recovered.exactRestore());
-        assertTrue(recovered.verified());\n        assertTrue(replayedRecovery.completed());
+        assertTrue(recovered.verified());
+        assertTrue(replayedRecovery.completed());
         assertNotNull(status);
         assertTrue(status.verified());
         assertEquals(1, attempts.size());
