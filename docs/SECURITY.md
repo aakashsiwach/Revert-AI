@@ -1,6 +1,6 @@
 # Security and Safety Principles
 
-Current implementation: the starter API uses single-user HTTP Basic authentication; actor and approver identities come from the authenticated principal. Before-state JSON is encrypted with AES-GCM using a 32-byte key supplied as base64 in `REVERT_AI_STATE_ENCRYPTION_KEY`. Action/audit/approval records are persisted in PostgreSQL. Production hardening and threat-model review are still required.
+Current implementation: the starter API uses single-user HTTP Basic authentication; actor and approver identities come from the authenticated principal. Before-state JSON is encrypted with AES-GCM using a 32-byte key supplied as base64 in `REVERT_AI_STATE_ENCRYPTION_KEY`. Action/audit/approval/recovery-attempt records are persisted in PostgreSQL. Recovery is serialized across instances with a 30-minute lease; a lease can expire during a very long external handler, so recovery must always use provider-side conflict/version checks and post-action verification. Production hardening and threat-model review are still required.
 
 ## Rules
 - Least privilege for every connector.
@@ -14,7 +14,7 @@ Current implementation: the starter API uses single-user HTTP Basic authenticati
 - Define retention, deletion, and access controls before storing customer data.
 - Audit policy decisions, action attempts, approvals, recovery attempts, and outcomes.
 - Bind approval to action details, target, identity, and expiry.
-- Prevent replay/duplicates with durable idempotency keys.
+- Prevent replay/duplicates with durable idempotency keys and recovery leases; recovery attempt-specific idempotency keys and lease renewal remain open hardening.
 - Check resource version/state before restoration; refuse unsafe overwrites.
 - Receipts must not expose tokens, secrets, or private payloads.
 
